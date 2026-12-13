@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1050" height="334" viewBox="0 0 1050 334" role="img" aria-labelledby="title desc">
+  <title id="title">A spacing rule at three adjacent boundary cases</title>
+  <desc id="desc">A 119 nm gap triggers a finding at 200 nm of parallel run length. A 120 nm gap satisfies the minimum.</desc>
+  <rect width="1050" height="334" rx="10" fill="#f4f7fa"/>
+  <path d="M350 22V312 M700 22V312" stroke="#ccd8e0"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#18354b" text-anchor="middle">
+    <g transform="translate(0 0)">
+      <text x="175" y="36" font-weight="bold" font-size="20" fill="#486074">Condition inactive</text>
+      <rect x="69" y="108" width="40" height="150" fill="#b8d9e4" stroke="#43758a"/>
+      <rect x="168.5" y="57.5" width="40" height="150" fill="#b8d9e4" stroke="#43758a"/>
+      <path d="M109 108H232 M168.5 207.5H232" stroke="#526d81" stroke-dasharray="4 4"/>
+      <path d="M109 108V207.5 M168.5 108V207.5" stroke="#486074" stroke-width="4"/>
+      <path d="M109 157.75H168.5 M115 153.75l-6 4 6 4 M162.5 153.75l6 4 -6 4" stroke="#486074" stroke-width="1.7" fill="none"/>
+      <text x="138.75" y="145.75" font-weight="bold" font-size="16" fill="#486074">119</text>
+      <text x="138.75" y="177.75" font-size="14">nm</text>
+      <path d="M230 108V207.5 M225 108h10 M225 207.5h10" stroke="#18354b" stroke-width="1.5"/>
+      <text x="275" y="154.75" font-size="14">PRL</text>
+      <text x="275" y="174.75" font-weight="bold" font-size="16">199 nm</text>
+      <text x="175" y="302" font-size="17" fill="#486074">PRL below 200 nm</text>
+    </g>
+    <g transform="translate(350 0)">
+      <text x="175" y="36" font-weight="bold" font-size="20" fill="#ac3924">Gap below minimum</text>
+      <rect x="69" y="108" width="40" height="150" fill="#b8d9e4" stroke="#43758a"/>
+      <rect x="168.5" y="58.0" width="40" height="150" fill="#b8d9e4" stroke="#43758a"/>
+      <path d="M109 108H232 M168.5 208.0H232" stroke="#526d81" stroke-dasharray="4 4"/>
+      <path d="M109 108V208.0 M168.5 108V208.0" stroke="#ac3924" stroke-width="4"/>
+      <path d="M109 158.0H168.5 M115 154.0l-6 4 6 4 M162.5 154.0l6 4 -6 4" stroke="#ac3924" stroke-width="1.7" fill="none"/>
+      <text x="138.75" y="146.0" font-weight="bold" font-size="16" fill="#ac3924">119</text>
+      <text x="138.75" y="178.0" font-size="14">nm</text>
+      <path d="M230 108V208.0 M225 108h10 M225 208.0h10" stroke="#18354b" stroke-width="1.5"/>
+      <text x="275" y="155.0" font-size="14">PRL</text>
+      <text x="275" y="175.0" font-weight="bold" font-size="16">200 nm</text>
+      <text x="175" y="302" font-size="17" fill="#ac3924">1 nm short</text>
+    </g>
+    <g transform="translate(700 0)">
+      <text x="175" y="36" font-weight="bold" font-size="20" fill="#106c60">Minimum met</text>
+      <rect x="69" y="108" width="40" height="150" fill="#b8d9e4" stroke="#43758a"/>
+      <rect x="169.0" y="58.0" width="40" height="150" fill="#b8d9e4" stroke="#43758a"/>
+      <path d="M109 108H232 M169.0 208.0H232" stroke="#526d81" stroke-dasharray="4 4"/>
+      <path d="M109 108V208.0 M169.0 108V208.0" stroke="#106c60" stroke-width="4"/>
+      <path d="M109 158.0H169.0 M115 154.0l-6 4 6 4 M163.0 154.0l6 4 -6 4" stroke="#106c60" stroke-width="1.7" fill="none"/>
+      <text x="139.0" y="146.0" font-weight="bold" font-size="16" fill="#106c60">120</text>
+      <text x="139.0" y="178.0" font-size="14">nm</text>
+      <path d="M230 108V208.0 M225 108h10 M225 208.0h10" stroke="#18354b" stroke-width="1.5"/>
+      <text x="275" y="155.0" font-size="14">PRL</text>
+      <text x="275" y="175.0" font-weight="bold" font-size="16">200 nm</text>
+      <text x="175" y="302" font-size="17" fill="#106c60">Gap equals 120 nm</text>
+    </g>
+  </g>
+</svg>

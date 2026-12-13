@@ -4,14 +4,15 @@
 
 ## Layout checks
 
-Run `frc-core init --out project` once to create a movable project. Each run requires a new output directory. The CLI resolves layout and rule paths relative to the submission file.
+Create a movable project with the installed CLI. Each run requires a new output directory. The CLI resolves layout and rule paths relative to the submission file.
 
 ```bash
+frc-core init --out project
 frc-core compile --rules project/examples/rules.synthetic.json
 frc-core check --submission project/submission.json --out runs/first
 ```
 
-The sample returns one finding. Replace the layout, root cell, layer map and reviewed rules to check another design. Update or remove the optional layout digest when changing files.
+The sample check returns one finding and exits with code 1. Replace the layout, root cell, layer map and reviewed rules to check another design. Update or remove the optional layout digest when changing files.
 
 ```json
 {
@@ -58,7 +59,7 @@ python -m examples.spacing --out runs/spacing
 frc-core verify
 ```
 
-The example generates a PDF, validates a fixed response against its text and compares the response with a separately defined rule. The compiler converts parallel run length (PRL) ≥ 200 nm to PRL > 199 nm on the integer grid. The geometry engine indexes facing edges, measures their common projection and tests the gap.
+The [example](../examples/spacing.py) compares a saved response with a generated PDF and a separately defined rule. The compiler converts parallel run length (PRL) ≥ 200 nm to PRL > 199 nm on the integer grid. The geometry engine indexes facing edges, measures their common projection and tests the gap.
 
 | Gap (nm) | PRL (nm) | Findings per format | Reason |
 | ---: | ---: | ---: | --- |
@@ -68,6 +69,19 @@ The example generates a PDF, validates a fixed response against its text and com
 | 121 | 201 | 0 | Gap above minimum |
 
 Inspect `runs/spacing/gds-119-200/report.html`. The [independent sweep](../frc_core/verification.py) uses a 73 nm gap limit, a 137 nm PRL threshold, five values per dimension, two operators, eight transforms and two formats. It expects 160 violations and 640 clear cases.
+
+The [index check](../frc_core/index_check.py) places 256 rectangles on a jittered lattice with a fixed seed. It checks both normal axes. Exhaustive search considers 2 × 256² directed edge pairs. The tree filters by normal distance and possible overlap before measuring PRL. A separate calculation enumerates unordered rectangle pairs from the input coordinates and compares the complete set of object bounds, axes, gaps and projections. Counts describe this fixture only. Dense layouts can still require quadratic work.
+
+### Regional spacing
+
+The [regional kernel](../frc_core/backends/region_rules.py) selects fragments using either or both measuring edges. Set `scope.predecessor.local_PRL_context` to choose the interval used by the PRL condition.
+
+| Mode | 200 nm full projection, 80 nm selected, 200 nm trigger |
+| --- | --- |
+| `measure_full_facing_projection_before_mask` | Test the gap on the selected fragment |
+| `remeasure_each_surviving_fragment_after_mask` | Skip the fragment |
+
+Disconnected intervals remain separate. [Regression tests](../tests/test_region_spacing.py) check both axes, both formats and equality at the trigger.
 
 ### Enclosed voids
 
@@ -95,6 +109,32 @@ python -m examples.inverter --disconnect --out runs/open
 - **Inverter.** The [synthetic adapter](../frc_core/adapters/) extracts two devices on twelve layers. Removing a substrate contact preserves the labels but changes the NMOS body connection. The disconnected case exits with 1. The adapter supports this circuit profile only.
 
 ## Source review
+
+### Reconcile a saved response
+
+Run the spacing example first, then replay its source checks independently.
+
+```bash
+frc-core reconcile --request runs/spacing/review-request.json --out runs/review
+frc-core compile --rules runs/review/rules.json
+```
+
+For new inputs, create a request file. Resolve paths relative to that file.
+
+```json
+{
+  "pdf": "manual.pdf",
+  "pages": [1],
+  "response": "response.json",
+  "rules": "reviewed.json"
+}
+```
+
+Supply [response content](../examples/response.synthetic.json) or a saved reader result and an independently reviewed [rule document](../examples/rules.synthetic.json). Use one rule ID per proposal and one literal page quotation per rule. Condition strings use the form `PRL >= 200 nm`. The command checks measurements, targets, units, operators and conditions. It rejects unresolved references, exceptions and visual evidence. A pre-existing page binding must match the selected PDF.
+
+Successful reconciliation writes `review.json`, `proposal.json`, extracted pages and `rules.json`. The measured fields come from the reviewed document. No layout executes during reconciliation. The bound rules retain the local PDF path and digest.
+
+### Extract pages
 
 ```bash
 frc-core prepare-pdf --pdf manual.pdf --pages 1,2 --out runs/pages
