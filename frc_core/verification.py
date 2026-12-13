@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 import klayout.db as k
 
 from .geometry_runtime import check_programs
+from .index_check import compare_index
 from .rules import compile_rules
 
 
@@ -88,6 +89,7 @@ def verify():
         "formats": ["GDSII", "OASIS"],
         "transforms": len(rotations),
         "operators": list(operations),
+        "index_check": compare_index(operations[">="][0]),
         "process_qualified": False,
         "whole_design_signoff": False,
     }

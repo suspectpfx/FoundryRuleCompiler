@@ -49,7 +49,11 @@ def _list(value, label):
 
 
 def _number(value, unit, dimension, *, positive=True):
-    if not isinstance(value, str) or not value.strip() or len(value) > 128:
+    if (
+        not isinstance(value, str)
+        or len(value) > 128
+        or not re.fullmatch(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", value)
+    ):
         raise ValueError("Quantity must be an exact decimal string")
     if unit not in UNITS or UNITS[unit][0] != dimension:
         raise ValueError("Unknown unit or mismatched physical dimension")
@@ -160,6 +164,11 @@ def _witness(source, constraint, conditions, quantity):
     text = source["quote"].replace("μ", "u").replace("µ", "u").replace("²", "2")
     text = text.replace("≥", ">=").replace("≤", "<=")
 
+    # Each literal PRL comparison needs its own declared condition.
+    guards = re.findall(r"\bPRL\s*(?:>=|<=|>|<|=)", text, flags=re.I)
+    if len(guards) != len(conditions):
+        raise ValueError("Quoted PRL comparisons differ from declared conditions")
+
     def witnessed(item, prefix=""):
         # Bind each comparator to its own decimal token and complete unit.
         # A PRL guard cannot double as the minimum-spacing witness.
@@ -173,7 +182,7 @@ def _witness(source, constraint, conditions, quantity):
             + r"(?![a-zA-Z0-9_/^]|[.]\d)"
         )
         if prefix:
-            return bool(re.search(r"(?<![\w])" + re.escape(prefix) + r"\s*" + token, text))
+            return bool(re.search(r"(?<![\w])" + re.escape(prefix) + r"\s*" + token, text, re.I))
         # Restrict automatic evidence matching to explicit English quantity labels.
         labels = {
             "width": r"width",

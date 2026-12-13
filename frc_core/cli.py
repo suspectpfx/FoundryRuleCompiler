@@ -40,6 +40,7 @@ def capabilities():
             "selftest",
             "doctor",
             "prepare_pdf",
+            "reconcile",
             "compare_devices",
             "compare_voltages",
             "antenna",
@@ -221,26 +222,29 @@ def dispatch(request, base=None):
     action = request.get("action")
     data = request.get("input", {})
     base = Path(base or Path.cwd())
-    if action == "capabilities":
-        return capabilities()
     if action in {"init", "demo", "verify", "selftest", "capabilities"} and data != {}:
         raise ValueError("This action accepts no input fields")
+    if action == "capabilities":
+        return capabilities()
     if action == "verify":
         from .verification import verify
 
         return verify()
-    if action == "init":
-        from .workspace import initialize
-
-        return initialize(resolve(request["output"], base))
     if action == "compile":
         from .rules import compile_rules
 
         return compile_rules(data)
-    if action in ("check", "demo", "selftest", "doctor", "prepare_pdf") and not isinstance(
-        request.get("output"), str
-    ):
-        raise ValueError("New output directory required")
+    if action in ("check", "demo", "selftest", "doctor", "prepare_pdf", "init", "reconcile"):
+        if not isinstance(request.get("output"), str) or not request["output"].strip():
+            raise ValueError("New output directory required")
+    if action == "init":
+        from .workspace import initialize
+
+        return initialize(resolve(request["output"], base))
+    if action == "reconcile":
+        from .review import reconcile
+
+        return reconcile(data, base, resolve(request["output"], base))
     if action == "doctor":
         from .environment import doctor
 
@@ -308,6 +312,7 @@ def main(argv=None):
     for name, flag, description in (
         ("check", "submission", "Measure a layout and write reports"),
         ("compile", "rules", "Validate a rule document and print its execution plan"),
+        ("reconcile", "request", "Compare a saved response with a PDF and reviewed rules"),
         ("read-pages", "request", "Submit approved pages to a configured endpoint"),
         ("compare-devices", "request", "Compare device records and terminal connections"),
         ("compare-voltages", "request", "Check voltage limits within each scenario"),
@@ -317,7 +322,7 @@ def main(argv=None):
     ):
         a = s.add_parser(name, help=description, description=description)
         a.add_argument("--" + flag, required=True, metavar="FILE", help="Input JSON")
-        a.add_argument("--out", required=name == "check")
+        a.add_argument("--out", required=name in ("check", "reconcile"))
     a = s.add_parser("prepare-pdf", help="Extract selected physical pages locally")
     a.add_argument("--pdf", required=True)
     a.add_argument("--pages", required=True)
@@ -370,6 +375,7 @@ def main(argv=None):
             "selftest",
             "doctor",
             "prepare-pdf",
+            "reconcile",
         ) and getattr(args, "out", None):
             destination = Path(args.out)
             if destination.exists() or destination.is_symlink() or not destination.parent.is_dir():
