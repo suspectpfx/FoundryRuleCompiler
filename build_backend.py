@@ -61,26 +61,40 @@ def prepare_metadata_for_build_wheel(metadata_directory, config_settings=None):
     return DIST
 
 
+def _manifest():
+    """Package only named files, even in a checkout that contains local work."""
+    entries = {}
+    source = ROOT / "MANIFEST.in"
+    if source.is_symlink():
+        raise ValueError("Invalid manifest path")
+    for line in source.read_text(encoding="utf8").splitlines():
+        if not line.startswith("include "):
+            raise ValueError(f"Invalid manifest entry: {line}")
+        name = line.removeprefix("include ")
+        path = ROOT / name
+        if (
+            not name
+            or name in entries
+            or Path(name).is_absolute()
+            or any(part.startswith(".") or part == "__pycache__" for part in name.split("/"))
+            or path.is_symlink()
+            or not path.is_file()
+            or path.resolve() != ROOT.resolve() / name
+        ):
+            raise ValueError(f"Invalid distribution file: {name}")
+        entries[name] = path
+    return entries
+
+
 def build_wheel(wheel_directory, config_settings=None, metadata_directory=None):
     filename = f"{NAME}-{VERSION}-py3-none-any.whl"
     files = _distfiles()
-    for package in ("frc_core", "foundry_rule_compiler"):
-        for path in sorted((ROOT / package).rglob("*.py")):
-            if (
-                path.is_symlink()
-                or not path.resolve().is_relative_to(ROOT)
-                or any(
-                    part.startswith(".") or part == "__pycache__"
-                    for part in path.relative_to(ROOT).parts
-                )
-            ):
-                continue
-            files[path.relative_to(ROOT).as_posix()] = path.read_bytes()
+    sources = _manifest()
+    for name, path in sources.items():
+        if name.startswith(("frc_core/", "foundry_rule_compiler/")) and name.endswith(".py"):
+            files[name] = path.read_bytes()
     for name in SAMPLE_FILES:
-        path = ROOT / "examples" / name
-        if path.is_symlink() or not path.resolve().is_relative_to(ROOT):
-            raise ValueError(f"Invalid sample path: {name}")
-        files["frc_core/_samples/" + name] = path.read_bytes()
+        files["frc_core/_samples/" + name] = sources["examples/" + name].read_bytes()
     output = io.StringIO()
     writer = csv.writer(output, lineterminator="\n")
     for name, data in files.items():
@@ -101,28 +115,8 @@ def build_wheel(wheel_directory, config_settings=None, metadata_directory=None):
 def build_sdist(sdist_directory, config_settings=None):
     filename = f"{NAME}-{VERSION}.tar.gz"
     prefix = f"{NAME}-{VERSION}"
-    patterns = (
-        "pyproject.toml",
-        "README.md",
-        "NOTICE.txt",
-        "build_backend.py",
-        "requirements-py312.txt",
-        "docs/implementation.md",
-        "docs/spacing.svg",
-        *("examples/" + name for name in SAMPLE_FILES),
-        "tests/test_*.py",
-        "frc_core/**/*.py",
-        "foundry_rule_compiler/**/*.py",
-    )
     files = {"PKG-INFO": _metadata().encode()}
-    for pattern in patterns:
-        for path in sorted(ROOT.glob(pattern)):
-            rel = path.relative_to(ROOT)
-            if path.is_symlink() or not path.resolve().is_relative_to(ROOT):
-                raise ValueError(f"Invalid source path: {rel}")
-            if any(part.startswith(".") or part == "__pycache__" for part in rel.parts):
-                continue
-            files[rel.as_posix()] = path.read_bytes()
+    files.update({name: path.read_bytes() for name, path in _manifest().items()})
     with (Path(sdist_directory) / filename).open("wb") as output:
         with gzip.GzipFile(filename="", mode="wb", fileobj=output, mtime=0) as compressed:
             with tarfile.open(fileobj=compressed, mode="w") as tar:

@@ -38,6 +38,18 @@ BACKENDS = {
         "different_net_spacing",
     ),
 }
+# These names denote Boolean expressions, never physical input layers.
+DERIVED_TARGETS = frozenset(
+    {
+        "Core_FILM",
+        "IO_FILM",
+        "Core_FIELD",
+        "IO_FIELD",
+        "FILM_OR_BASE",
+        "FILM_OR_WINDOW",
+        "FRAME_OR_MARK_A",
+    }
+)
 SUPPORTED_OPERATIONS = tuple(sorted({op for ops in BACKENDS.values() for op in ops}))
 
 
@@ -201,6 +213,8 @@ def validate_program(program):
             raise ValueError("Scope digest mismatch")
         if backend == "frc_source_context_v1":
             context.validate_scope(h, contracts)
+            if ("enclosure" in op or "cut_spacing" in op) and p.get("a") == p.get("b"):
+                raise ValueError("Cross-layer operations need distinct material targets")
             for key in ("a", "b"):
                 if not isinstance(p.get(key), str) or not p[key]:
                     raise ValueError("Explicit cross-layer targets required")
@@ -340,6 +354,9 @@ def check_programs(
         or any(not isinstance(k, str) or not k.strip() or k != k.strip() for k in mapping)
     ):
         raise ValueError("Layer names must be nonempty and trimmed")
+    reserved = DERIVED_TARGETS.intersection(mapping)
+    if reserved:
+        raise ValueError("Physical mapping shadows a derived layer: " + ", ".join(sorted(reserved)))
     if not isinstance(programs, list) or not 1 <= len(programs) <= 10000:
         raise ValueError("Nonempty bounded program set required")
     programs = [validate_program(p) for p in programs]

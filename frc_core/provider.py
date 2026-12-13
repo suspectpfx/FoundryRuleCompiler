@@ -14,6 +14,8 @@ import urllib.request
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
+from .io import decimal_token
+
 MAX_WIRE_BYTES = 32 * 1024 * 1024
 MAX_IMAGE_BYTES = 16 * 1024 * 1024
 MAX_RESPONSE_BYTES = 16 * 1024 * 1024
@@ -319,6 +321,8 @@ def _ground(content, pages, documents, rules):
             if interpretation[name] is not None:
                 _text(interpretation[name], name, max_chars=100_000)
         if interpretation["value"] is not None:
+            if not decimal_token(interpretation["value"]):
+                raise SourceReadError("Numeric rule value must be a bounded decimal string")
             try:
                 number = Decimal(interpretation["value"])
             except InvalidOperation as error:

@@ -31,6 +31,9 @@ def test_replay_with_no_http(tmp_path, monkeypatch):
     assert result["source_semantics_validated_by_this_call"] is False
     assert result["executions"][0]["results"][0]["measurement"]["signed_prl_nm"] == "200"
     assert (tmp_path / "replay/gds-119-200/findings.lyrdb").is_file()
+    assert "PDF text verified" in (tmp_path / "replay/gds-119-200/report.html").read_text(
+        encoding="utf8"
+    )
 
 
 def test_replay_does_not_trust_an_unrelated_source():

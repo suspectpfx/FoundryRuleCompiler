@@ -19,6 +19,37 @@ def _sha(path):
     return digest.hexdigest()
 
 
+def _page_text(page):
+    reader = page.get_textpage()
+    try:
+        return reader.get_text_bounded()
+    finally:
+        reader.close()
+
+
+def extract_text(path: Path, number: int, expected_sha: str) -> str:
+    """Recheck a physical page without rendering it or using a saved transcript."""
+    import pypdfium2 as pdfium
+
+    try:
+        document = pdfium.PdfDocument(str(path))
+        try:
+            if not 1 <= number <= len(document):
+                raise ValueError("Page number outside the bound PDF")
+            page = document[number - 1]
+            try:
+                text = _page_text(page)
+            finally:
+                page.close()
+        finally:
+            document.close()
+    except (pdfium.PdfiumError, OSError) as error:
+        raise ValueError("Cannot extract text from the bound PDF") from error
+    if _sha(path) != expected_sha:
+        raise ValueError("PDF changed during source verification")
+    return text
+
+
 def prepare_pdf(pdf_path, out_dir, pages: list[int]):
     """Render 1-based selected physical pages to PNG and extract page text.
 
@@ -63,11 +94,7 @@ def prepare_pdf(pdf_path, out_dir, pages: list[int]):
         for number in pages:
             page = document[number - 1]
             try:
-                text_page = page.get_textpage()
-                try:
-                    text = text_page.get_text_bounded()
-                finally:
-                    text_page.close()
+                text = _page_text(page)
                 bitmap = page.render(scale=2.0)
                 try:
                     image = bitmap.to_pil()

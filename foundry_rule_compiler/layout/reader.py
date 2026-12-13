@@ -60,6 +60,8 @@ def _read_layout(path: Path, source_format: str, max_polygons: int = 250000) -> 
         LayoutCell(cell.name, cell.name in top_level_names)
         for cell in sorted(library.cells, key=lambda item: item.name)
     )
+    if len({c.name for c in cells}) != len(cells):
+        raise FRCError("Duplicate cell names make hierarchy placement ambiguous")
     instances: list[LayoutInstance] = []
     for cell in sorted(library.cells, key=lambda item: item.name):
         for index, reference in enumerate(cell.references, 1):
@@ -80,7 +82,7 @@ def _read_layout(path: Path, source_format: str, max_polygons: int = 250000) -> 
                         _integer_nm(origin[1], unit_nm, f"instance {cell.name}:{index} Y origin"),
                     ),
                     rotation_degrees=degrees(float(rotation)),
-                    magnification=float(getattr(reference, "magnification", 1.0) or 1.0),
+                    magnification=float(getattr(reference, "magnification", 1.0)),
                     x_reflection=bool(getattr(reference, "x_reflection", False)),
                     repetition=None if repetition is None else str(repetition),
                     repetition_offsets_nm=_repetition_offsets(

@@ -53,6 +53,8 @@ def flatten_layout(
     if max_polygons < 1:
         raise FRCError("Maximum polygon count must be positive")
     cells = {cell.name for cell in layout.cells}
+    if len(cells) != len(layout.cells):
+        raise FRCError("Duplicate cell name in layout")
     tops = [cell.name for cell in layout.cells if cell.is_top_level]
     if top_cell is None:
         if len(tops) != 1:
@@ -117,6 +119,11 @@ def flatten_layout(
                     if nx.denominator != 1 or ny.denominator != 1:
                         raise FRCError(
                             f"Placed polygon is off the native 1 nm grid: {polygon.polygon_id}"
+                        )
+                    # Bound both positions and spans before converting to native 32-bit points.
+                    if max(abs(nx), abs(ny)) > 1_000_000_000:
+                        raise FRCError(
+                            f"Placed coordinate exceeds the supported range: {polygon.polygon_id}"
                         )
                     points.append((int(nx), int(ny)))
                 identity = {

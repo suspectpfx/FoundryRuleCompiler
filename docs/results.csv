@@ -1,0 +1,13 @@
+variant,missed,extra,fixed_detected,probes,uniform_hit_probability,layouts
+strict_mid,60,0,1,4,0.00191862,16
+early_mid,0,60,1,4,0.00191862,16
+raise_mid,0,151,1,3,0.00361962,12
+lower_mid,151,0,1,3,0.00361962,12
+omit_long,4500,0,0,3,0.10415866,12
+unconditional_mid,0,11940,1,3,0.26005932,12
+raise_base,0,199,0,3,0.00476840,12
+mixed,60,150,1,4,0.00670308,16
+same_endpoint,0,0,0,3,0.00000000,12
+shadowed,0,0,0,4,0.00000000,16
+reordered,0,0,0,3,0.00000000,12
+outside_domain,0,0,0,3,0.00000000,12

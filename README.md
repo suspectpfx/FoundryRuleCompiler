@@ -1,16 +1,16 @@
 # FoundryRuleCompiler
 
-FoundryRuleCompiler checks reviewed design rules against hierarchical GDSII and OASIS layouts. It compares model proposals with quoted PDF text and independently supplied rule fields. The compiler converts those fields to integer geometry tests and reports the measured edges, source page and instance path.
+FoundryRuleCompiler turns reviewed design rules into geometry checks for hierarchical GDSII and OASIS layouts. It checks model proposals against PDF quotations, compiles thresholds on a 1 nm grid and reports measured edges with their source page and instance path.
 
 ## A one-nanometre boundary
 
-Two facing edges require a **120 nm gap** when their parallel run length (PRL) reaches **200 nm**. The same 119 nm gap produces different results on either side of that boundary.
+Two facing edges require a **120 nm gap** once their parallel run length (PRL) reaches **200 nm**. Changing ≥ to > misses every gap from 1 to 119 nm at exactly 200 nm PRL.
 
-![Three measured cases. A 119 nm gap is inactive at 199 nm PRL and violates the rule at 200 nm. A 120 nm gap meets the minimum.](docs/spacing.svg)
+![A 119 nm gap is inactive at 199 nm PRL and violates the rule at 200 nm. A 120 nm gap meets the minimum.](docs/spacing.svg)
 
-## Run the example
+## Run locally
 
-Use Python 3.12 from the repository root. After installation, the example runs offline with a synthetic PDF and a fixed response.
+Use Python 3.12 from the repository root. Both examples run offline after installation.
 
 ```bash
 python3.12 -m venv .venv
@@ -19,23 +19,31 @@ python -m pip install -c requirements-py312.txt '.[test]'
 python -m examples.spacing --out run
 ```
 
-Expect **0, 1, 0, 0** findings in each format and exit code **0**. Open `run/gds-119-200/report.html` to inspect the flagged pair. Each run needs a fresh output directory.
+Expect **0, 1, 0, 0** findings per format and exit code 0. Open `run/gds-119-200/report.html` to inspect the flagged edges and PDF evidence. Use a fresh output directory for each run.
 
-## Read the code
+## Compare rule changes
 
-1. [Reconcile source evidence](frc_core/review.py) with reviewed rules. Missing conditions and conflicting fields block compilation.
-2. [Compile thresholds](frc_core/rules.py) on a 1 nm grid. Integer PRL ≥ 200 becomes PRL > 199.
-3. [Place the hierarchy](foundry_rule_compiler/layout/flatten.py) and [measure facing edges](frc_core/backends/semantic_program.py) using a bounding-box index.
+```bash
+python -m examples.study --out study
+cmp docs/results.csv study/results.csv
+```
 
-## Verify
+The [experiment](docs/experiment.md) compares 12 edits to three overlapping spacing rules. The compiler partitions the gap–PRL grid, counts missed and extra findings, and generates layouts that reproduce each difference. Direct enumeration checks 1.5 million verdict pairs. KLayout's native spacing check tests 160 generated layouts.
+
+## Inspect the implementation
+
+- [Source review](frc_core/review.py) matches quoted text and independently reviewed fields.
+- [Compilation](frc_core/rules.py) converts integer PRL ≥ 200 to PRL > 199.
+- [Geometry](frc_core/backends/semantic_program.py) measures placed edges using a bounding-box index.
+- [Rule comparison](frc_core/spacing_diff.py) identifies the dimensions where two rule sets disagree.
 
 ```bash
 python -m pytest -q
 frc-core verify
 ```
 
-The [boundary sweep](frc_core/verification.py) checks 800 combinations. On a separate [256-rectangle layout](frc_core/index_check.py), the index reduces candidate comparisons from 131,072 to 187 per format. Indexed search, exhaustive search and independent coordinate arithmetic agree on all 164 findings.
+The [boundary sweep](frc_core/verification.py) checks 800 cases. On a separate [256-rectangle layout](frc_core/index_check.py), indexing reduces candidate comparisons from 131,072 to 187 per format. Three calculations agree on all 164 findings.
 
-[Technical reference](docs/implementation.md) · [Tests](tests/) · [Attribution](NOTICE.txt)
+[Technical reference](docs/implementation.md) · [Experiment data](docs/results.csv) · [Tests](tests/) · [Attribution](NOTICE.txt)
 
-This research edition uses synthetic data. It does not establish live extraction accuracy or production signoff.
+This research edition uses synthetic data and a fixed model response. Live extraction accuracy and foundry signoff remain unverified.

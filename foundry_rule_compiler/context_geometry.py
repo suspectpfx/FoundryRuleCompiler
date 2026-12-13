@@ -181,6 +181,8 @@ def execute_context(layout, program, layer_map, *, max_pairs=100000, work_limit=
     if not needed <= set(layer_map):
         raise FRCError("Missing target or region layer mapping")
     mapped = {name: layer(layer_map[name]) for name in needed}
+    if len(set(mapped.values())) != len(mapped):
+        raise FRCError("Aliased physical layers")
     selected = {
         name: [p for p in layout.polygons if (p.layer, p.datatype) == mapped[name]]
         for name in needed
@@ -230,6 +232,7 @@ def execute_context(layout, program, layer_map, *, max_pairs=100000, work_limit=
         }
     rows = []
     for a, b in combinations(targets, 2):
+        budget.spend(1)
         identity = {
             "object_ids": [a.polygon_id, b.polygon_id],
             "objects": [a.to_dict(), b.to_dict()],
