@@ -107,6 +107,11 @@ class Geometry(s.Geometry):
     def run(self, p, *, indexed=True):
         if p["backend"] != "frc_shared_dependency_geometry_v2":
             return super().run(p, indexed=indexed)
+        mask = self.marker_union() if p["operation"] == "local_masked_spacing" else None
+        return self._run_shared(p, indexed=indexed, mask=mask)
+
+    def _run_shared(self, p, *, indexed, mask):
+        """Compute candidates against an explicit exclusion region."""
         op = p["operation"]
         target = p["target"]
         r, names = self.region(target)
@@ -169,7 +174,6 @@ class Geometry(s.Geometry):
                 raise ValueError(
                     "Conditional normal width requires rectangular material; no bbox approximation"
                 )
-            mask = self.marker_union() if op == "local_masked_spacing" else None
             from foundry_rule_compiler.layout.bbox_tree import BoundingBoxTree
 
             for axis in p["axes"]:

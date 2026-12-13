@@ -93,12 +93,28 @@ class Geometry(g.Geometry):
                 )
             objects.append((poly, self.component(poly, p["target"], names)))
 
-        def emit(obj1, obj2, axis, width, fragments, edge1, edge2):
+        def emit(obj1, obj2, axis, width, fragments, edge1, edge2, *, full_prl=None):
             nonlocal measured_fragments
             measured_fragments += len(fragments)
             if width >= p["threshold_nm"]:
                 return
             for a, b in fragments:
+                context = {}
+                if full_prl is not None:
+                    policy = h["predecessor"]["local_PRL_context"]
+                    observed = (
+                        full_prl
+                        if policy == "measure_full_facing_projection_before_mask"
+                        else b - a
+                    )
+                    if observed < p["condition_endpoint_nm"]:
+                        continue
+                    context = {
+                        "original_prl_nm": full_prl,
+                        "context_prl_nm": observed,
+                        "required_min_context_prl_nm": p["condition_endpoint_nm"],
+                        "mask_context_contract": policy,
+                    }
                 if len(rows) >= self.output_limit:
                     raise ValueError("Output limit; no truncated success")
                 edges = (
@@ -118,6 +134,7 @@ class Geometry(g.Geometry):
                             else "normal_spacing_nm": width,
                             "required_min_nm": p["threshold_nm"],
                             "selected_fragment_nm": [a, b],
+                            **context,
                             "regional_membership": h["regional_membership"]
                             if op.startswith("regional")
                             else "exclude_either_masked_edge",
@@ -150,12 +167,9 @@ class Geometry(g.Geometry):
             base["backend"] = "frc_shared_dependency_geometry_v2"
             base["operation"] = "local_masked_spacing"
             base["scope"] = h["predecessor"]
-            saved = self.marker_union
-            self.marker_union = lambda: self.marker(())
-            try:
-                candidates = super().run(base, indexed=indexed)
-            finally:
-                self.marker_union = saved
+            # A shorter regional fragment cannot meet a lower bound missed by
+            # the full projection. Screen first, then recheck each selected span.
+            candidates = self._run_shared(base, indexed=indexed, mask=self.marker(()))
             for row in candidates["results"]:
                 self.budget.spend(1)
                 a, b = row["edge_pair_nm"]
@@ -172,6 +186,7 @@ class Geometry(g.Geometry):
                     fragments,
                     e1,
                     e2,
+                    full_prl=row["measurement"]["original_prl_nm"],
                 )
         else:
             raise ValueError("Unknown regional operation")
