@@ -1,4 +1,4 @@
-"""Bounded geometry port. Original measurements retained; no process qualification."""
+"""Measure width, spacing, area, enclosed voids and material overlap."""
 
 import hashlib
 import json

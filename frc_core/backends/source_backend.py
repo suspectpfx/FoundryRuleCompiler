@@ -1,4 +1,4 @@
-"""Bounded geometry port. Original measurements retained; no process qualification."""
+"""Evaluate directional, enclosure and connectivity rules."""
 
 import copy
 

@@ -1,4 +1,4 @@
-"""Bounded geometry port. Original measurements retained; no process qualification."""
+"""Apply projected mask exclusions to conditional spacing checks."""
 
 import copy
 

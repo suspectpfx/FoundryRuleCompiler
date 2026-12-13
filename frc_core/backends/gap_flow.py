@@ -1,4 +1,4 @@
-"""Bounded geometry port. Original measurements retained; no process qualification."""
+"""Measure gap, width and parallel runs along orthogonal axes."""
 
 import copy
 from types import SimpleNamespace
@@ -107,7 +107,6 @@ class Geometry(s.Geometry):
     def run(self, p, *, indexed=True):
         if p["backend"] != "frc_shared_dependency_geometry_v2":
             return super().run(p, indexed=indexed)
-        # Every runtime field must come from recompiled source; the Agent never executes AI code.
         op = p["operation"]
         target = p["target"]
         r, names = self.region(target)

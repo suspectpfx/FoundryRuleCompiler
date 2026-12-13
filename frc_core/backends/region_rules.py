@@ -1,4 +1,4 @@
-"""Bounded geometry port. Original measurements retained; no process qualification."""
+"""Measure local geometry within the declared regions."""
 
 import copy
 
