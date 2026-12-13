@@ -21,7 +21,7 @@ def number(value):
     if (
         not isinstance(value, str)
         or len(value) > 120
-        or not re.fullmatch(r"-?\d+(?:\.\d+)?(?:/\d+)?", value)
+        or not re.fullmatch(r"-?[0-9]+(?:\.[0-9]+|/[0-9]+)?", value)
     ):
         raise FRCError("Exact numeric observations require an integer or decimal/rational string")
     try:

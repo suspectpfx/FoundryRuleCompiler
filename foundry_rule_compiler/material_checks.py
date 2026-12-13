@@ -5,6 +5,7 @@ dilation containment, area is per minimum-coherence component with holes removed
 and density is clipped-domain exact area on a declared grid of windows.
 """
 
+import re
 from fractions import Fraction
 
 from .core import FRCError, canonical_json, sha256_bytes
@@ -29,7 +30,13 @@ def integer(v, minimum=0, maximum=1000000000):
 
 
 def ratio(v):
-    if not isinstance(v, str) or len(v) > 64:
+    if (
+        not isinstance(v, str)
+        or len(v) > 64
+        or not re.fullmatch(
+            r"(?:[0-9]+/[0-9]+|(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]{1,3})?)", v
+        )
+    ):
         raise FRCError("Density threshold must be an exact string fraction/decimal")
     try:
         r = Fraction(v)
