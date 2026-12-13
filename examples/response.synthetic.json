@@ -1,0 +1,24 @@
+{
+  "proposals": [
+    {
+      "rule_id": "DEMO.S.1",
+      "source_pages": [1],
+      "source_quotes": [{"page": 1, "kind": "page_text", "quote": "spacing >= 120 nm when PRL >= 200 nm"}],
+      "interpretation": {
+        "summary": "Check facing edges of two disjoint FILM components.",
+        "objects": ["FILM"],
+        "measurement": "spacing",
+        "operator": ">=",
+        "value": "120",
+        "unit": "nm",
+        "conditions": ["PRL >= 200 nm"],
+        "exceptions": [],
+        "references": [],
+        "figure_description": null,
+        "table_description": null
+      },
+      "unknown": []
+    }
+  ],
+  "unknown": []
+}

@@ -1,0 +1,11 @@
+{
+  "schema": "frc.core.rules.v1",
+  "rules": [{
+    "rule_id": "DEMO.S.1", "occurrence_id": "synthetic-spacing-001",
+    "quantity": "spacing", "targets": ["FILM"],
+    "constraint": {"operator": ">=", "value": "120", "unit": "nm"},
+    "conditions": [{"quantity": "PRL", "operator": ">=", "value": "200", "unit": "nm"}],
+    "exceptions": [], "unknown": [],
+    "source": {"kind": "synthetic", "text": "Synthetic example: spacing >= 120 nm when PRL >= 200 nm; no exceptions declared. Not an approved process rule."}
+  }]
+}

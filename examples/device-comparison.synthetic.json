@@ -1,0 +1,5 @@
+{
+ "actual": [{"object_id":"M0","instance_path":"TOP/U1","model":"SYNTHETIC_N","terminals":{"D":"OUT","G":"IN","S":"VSS","B":"VSS"},"parameters":{"l":"0.02","nfin":"2"},"parameter_units":{"l":"um","nfin":"count"}}],
+ "expected": [{"object_id":"M0","instance_path":"TOP/U1","model":"SYNTHETIC_N","terminals":{"D":"OUT","G":"IN","S":"VSS","B":"VSS"},"parameters":{"l":"20","nfin":"2"},"parameter_units":{"l":"nm","nfin":"count"}}],
+ "policy": {"dimension_relative_tolerance":"0.001","integer_parameters":["nfin"],"dimension_parameters":["l"],"source_drain_symmetric":false,"terminal_names":["D","G","S","B"]}
+}

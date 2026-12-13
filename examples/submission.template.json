@@ -1,0 +1,7 @@
+{
+  "schema": "frc.core.submission.v1",
+  "layout": {"path": "replace-with-actual-layout.gds"},
+  "top_cell": "REPLACE_WITH_EXACT_TOP",
+  "layer_mapping": {"FILM": [1, 0]},
+  "rules_path": "rules.synthetic.json"
+}

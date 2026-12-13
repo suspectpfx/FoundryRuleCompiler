@@ -1,0 +1,4 @@
+{
+ "scenarios": [{"scenario_id": "SYNTHETIC_ACTIVE", "voltage_V": {"G": "1.0", "S": "0.0"}}],
+ "limits": [{"limit_id": "SYNTHETIC_GS", "nets": ["G", "S"], "limit_V": "1.2", "operator": ">", "scenario_ids": ["SYNTHETIC_ACTIVE"]}]
+}
