@@ -1,0 +1,10 @@
+FoundryRuleCompiler Core 0.5.0+synthetic.1
+
+Original project and modules by @suspectpfx. The public edition uses a
+synthetic teaching profile and generated inputs. See README.md for the
+scope of release preparation. No new open-source licence grant is made.
+Third-party dependencies retain their respective licences.
+
+The tests and demonstrations establish software behaviour on their stated
+inputs. They confer no process qualification, reference-tool approval,
+licence to use a foundry process, or production signoff.

@@ -1,0 +1,32 @@
+[build-system]
+requires = []
+build-backend = "build_backend"
+backend-path = ["."]
+
+[project]
+name = "foundry-rule-compiler-core"
+version = "0.5.0+synthetic.1"
+description = "Portable source-linked GDS/OASIS checks and bounded electrical comparisons"
+requires-python = ">=3.10"
+dependencies = ["klayout==0.30.2", "gdstk==0.9.61", "pypdfium2==4.30.0", "Pillow>=10,<13", "jsonschema>=4.20,<5"]
+
+[project.optional-dependencies]
+test = ["pytest>=8,<9"]
+
+[project.scripts]
+frc-core = "frc_core.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["frc_core*", "foundry_rule_compiler*"]
+exclude = ["tests*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
