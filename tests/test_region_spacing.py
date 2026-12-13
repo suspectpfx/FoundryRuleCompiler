@@ -79,3 +79,36 @@ def test_zone_membership_is_explicit(tmp_path):
     layout(path, "Y", [(100, 180)], both=False)
     assert not measure(path, "Y", LOCAL, 80)
     assert len(measure(path, "Y", LOCAL, 80, either=True)) == 1
+
+
+@pytest.mark.parametrize("axis", ["X", "Y"])
+@pytest.mark.parametrize("threshold,endpoint,count", [(118, 80, 2), (119, 80, 0), (118, 79, 0)])
+def test_masked_maximum_reports_only_surviving_edges(tmp_path, axis, threshold, endpoint, count):
+    path = tmp_path / "masked.gds"
+    layout(path, axis, [(140, 200)], both=False)
+    op = "conditional_masked_max_spacing"
+    program = dict(
+        backend="frc_conditional_masked_max_spacing_v1",
+        operation=op,
+        rule_id="REGION.MAX",
+        occurrence_id="outside",
+        target="FILM",
+        scope=default_scope(op),
+        threshold_nm=threshold,
+        condition_endpoint_nm=endpoint,
+        axes=[axis],
+    )
+    result = check_programs(path, "TOP", {"FILM": [1, 0], "MASK": [2, 0]}, [program])
+    assert result["programs_completed"] == 1
+    rows = result["executions"][0]["results"]
+    assert len(rows) == count
+    if count:
+        assert sorted(r["measurement"]["remaining_fragment_nm"] for r in rows) == [
+            [100, 140],
+            [200, 300],
+        ]
+        for row in rows:
+            lo, hi = row["measurement"]["remaining_fragment_nm"]
+            tangent = int(axis == "X")
+            for edge in row["surviving_edge_pair_nm"]:
+                assert sorted(p[tangent] for p in edge) == [lo, hi]

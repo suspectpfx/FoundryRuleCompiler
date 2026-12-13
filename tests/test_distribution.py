@@ -52,6 +52,17 @@ def test_installation_from_wheel(tmp_path):
     assert (tmp_path / "report/report.html").exists()
     assert cli("antenna-compare", "--request", "moved/antenna.json")["marker_geometry_equal"]
     assert cli("antenna", "--request", "moved/antenna.json", expected=1)["violations"] == 1
+    assert (
+        cli(
+            "compare-spacing",
+            "--request",
+            "moved/examples/compare.synthetic.json",
+            "--out",
+            "delta",
+            expected=1,
+        )["counts"]["missed"]
+        == 119
+    )
     assert cli("init", "--out", "moved", expected=2)["status"] == "blocked"
 
 
@@ -61,10 +72,11 @@ def test_archives_are_repeatable_and_scoped(tmp_path, build, monkeypatch):
 
     source = tmp_path / "src"
     source.mkdir()
-    for item in ["examples", "frc_core", "foundry_rule_compiler", "docs"]:
+    for item in ["examples", "frc_core", "foundry_rule_compiler", "docs", "tests"]:
         shutil.copytree(ROOT / item, source / item, ignore=shutil.ignore_patterns("__pycache__"))
     for name in (
         "pyproject.toml",
+        "MANIFEST.in",
         "NOTICE.txt",
         "README.md",
         "build_backend.py",
@@ -76,6 +88,8 @@ def test_archives_are_repeatable_and_scoped(tmp_path, build, monkeypatch):
         "examples/private.template.json",
         "docs/notes.md",
         "frc_core/.cache/temp.py",
+        "frc_core/private.py",
+        "tests/test_local.py",
         "examples/site.gds",
         ".env",
     ):
@@ -101,6 +115,8 @@ def test_archives_are_repeatable_and_scoped(tmp_path, build, monkeypatch):
                 "private.template.json",
                 "notes.md",
                 "temp.py",
+                "private.py",
+                "test_local.py",
                 "site.gds",
                 ".env",
             )
