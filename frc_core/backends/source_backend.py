@@ -107,6 +107,7 @@ class Geometry(base.Geometry):
         if not p["operation"].startswith("expanded"):
             return poly, obj, []
         gates = self.material("GATE")
+        self.budget.spend(len(gates))
         matches = [
             (g, o) for g, o in gates if not (self.k.Region(poly) & self.k.Region(g)).is_empty()
         ]
@@ -264,6 +265,7 @@ class Geometry(base.Geometry):
     def well_net(self, poly, h):
         graph = self.graph(h)
         region = self.k.Region(poly)
+        self.budget.spend(len(graph["by_layer"]["FILM"]))
         matches = [
             key
             for key in graph["by_layer"]["FILM"]
@@ -299,6 +301,8 @@ class Geometry(base.Geometry):
             poly, aobj, gates = self.expanded(p, original, obj)
             a = poly.bbox()
             if "enclosure" in op:
+                self.budget.spend(len(b_values))
+                comparisons += len(b_values)
                 enclosing = [(bp, bo) for bp, bo in b_values if self.inside(a, bp.bbox())]
                 if len(enclosing) != 1:
                     emit(
