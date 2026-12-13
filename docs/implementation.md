@@ -1,72 +1,119 @@
-# From a source page to a layout marker
+# Technical reference
 
-[Quick start](../README.md) · [Chinese guide](guide-zh.md)
+[Quick start](../README.md) · [CLI](../frc_core/cli.py) · [Test suite](../tests/)
 
-## Follow a rule through the system
+## Layout checks
 
-1. **Select evidence.** `prepare_pdf` renders up to 32 physical pages per batch and records SHA-256 digests for the PDF, page images and extracted text. A printed page number may differ from the physical page index.
-2. **Check a proposal.** `provider._ground` validates the answer schema and looks up quotations on the specified pages. Image labels remain visual proposals. A literal match establishes where a phrase appears. A human still has to check its meaning, omitted conditions and exceptions.
-3. **Declare the rule.** In [the spacing replay](../examples/spacing.py) a synthetic response and a separately written rule fixture are compared. This handoff is deliberately specific to one example. For new inputs a reviewer must supply the fields in [the rule document](../examples/rules.synthetic.json). Unresolved requirements block the submitted plan.
-4. **Compile the boundary.** `rules._compile_one` accepts exact decimal strings, checks the dimension, and converts to integer nm or nm². At 1 nm resolution, integer PRL ≥ 200 is equivalent to PRL > 199. The gap remains subject to its own inclusive minimum. Fractional grid values are rejected.
-5. **Place the geometry.** The [reader](../foundry_rule_compiler/layout/reader.py) loads GDSII or OASIS via gdstk. The [flattener](../foundry_rule_compiler/layout/flatten.py) composes orthogonal transforms using rational arithmetic, tracking each instance and repetition. It rejects cyclic hierarchies, off-grid vertices, unsupported paths and excessive expansion.
-6. **Measure.** The basic spacing kernel sorts opposing edges by normal position and uses a [bounding-box tree](../foundry_rule_compiler/layout/bbox_tree.py) to find possible violations. It computes exact gap and signed projection for each candidate. The tests compare this search with exhaustive pairing on rotated and reflected layouts.
-7. **Report.** The result binds the selected top, mapping, layout and rules to the run. Each item has execution status and can retain original polygon identifiers. Inspect the measurements in JSON and use the HTML, SVG and KLayout report database for navigation. A failed or blocked check is inconclusive.
-
-## Use a new layout
-
-Work in a separate directory. Copy [the submission template](../examples/submission.template.json) and [rule template](../examples/rules.synthetic.json) there. Change the layout path, root cell and layer/datatype pair. Adjust the rule, source and condition together. The template's synthetic source should only be used for invented rules. Layout and rule paths are relative to the submission file. A supplied layout digest must match.
+Run `frc-core init --out project` once to create a movable project. Each run requires a new output directory. The CLI resolves layout and rule paths relative to the submission file.
 
 ```bash
-frc-core capabilities
-frc-core compile --rules path/to/rules.synthetic.json
-frc-core check --submission path/to/submission.json --out runs/check-01
-printf '%s' '{"action":"capabilities"}' | frc-core agent
+frc-core compile --rules project/examples/rules.synthetic.json
+frc-core check --submission project/submission.json --out runs/first
 ```
 
-For a runnable submission without preparing a layout, run `frc-core demo --out runs/demo` followed by `frc-core check --submission runs/demo/submission.json --out runs/recheck`. Expect two candidate findings and exit code 1 on the second command.
+The sample returns one finding. Replace the layout, root cell, layer map and reviewed rules to check another design. Update or remove the optional layout digest when changing files.
 
-| Output | Interpretation |
+```json
+{
+  "schema": "frc.core.submission.v1",
+  "layout": {"path": "pair.gds"},
+  "top_cell": "TOP",
+  "layer_mapping": {"FILM": [1, 0]},
+  "rules_path": "examples/rules.synthetic.json"
+}
+```
+
+- Use unique `[layer, datatype]` pairs and a physical root cell. The reader expects orthogonal geometry on a 1 nm grid.
+- Supply either `rules_path` or an inline `rules` document. Each rule needs a unique combination of `rule_id` and `occurrence_id`.
+- Write thresholds as decimal strings in `nm`, `um`, `nm2` or `um2`. The compiler rejects off-grid values, unresolved fields and unsupported exceptions.
+- Optional `limits` default to 250,000 polygons, 10,000,000 work units and 100,000 output rows per program. The keys are `max_polygons`, `work_limit` and `output_limit`. Exceeding a limit blocks the check.
+
+### Results
+
+| Exit | Meaning |
+| ---: | --- |
+| 0 | Completed without findings or matched the expected demonstration result |
+| 1 | Found a violation or comparison mismatch |
+| 2 | Rejected input, blocked plan or execution failure |
+
+Read `checking-plan.json` for rule coverage and `result.json` for input digests, execution status, coordinates and measurements. Completed checks also produce `layout.svg`, `report.html` and `findings.lyrdb` for KLayout. An inactive condition or empty domain can yield zero findings.
+
+## Rule compilation
+
+[Basic rules](../examples/rules.synthetic.json) support rectangular width, facing-edge spacing, merged area, individual void area and prohibited overlap. The remaining operations require explicit programs. [Dispatch tests](../tests/test_geometry_profiles.py) show how to construct them.
+
+| Family | Operations |
 | --- | --- |
-| `checking-plan.json` | Declared requirements, locally compiled programs, unresolved items and blockers |
-| `result.json` | Detailed results and input binding for executed checks |
-| `layout.svg`, `report.html` | Coordinates, candidate outlines and measurement records |
-| `findings.lyrdb` | KLayout markers for completed geometry runs |
+| Basic | `width`, `spacing`, `area`, `void_area`, `interaction` |
+| Orientation and limits | `vertical_edge_lattice`, `vertical_rectangle`, `conditional_max_width`, `conditional_max_spacing` |
+| Local and regional | `local_min_width`, `regional_min_width`, `regional_min_spacing`, `local_masked_spacing`, `conditional_masked_max_spacing` |
+| Context | `direction_spacing`, `euclidean_spacing`, `signed_cut_spacing`, `euclidean_cut_spacing`, `expanded_cut_spacing`, `enclosure`, `expanded_enclosure`, `different_net_spacing` |
 
-Checks exit with 0 for completion without reported findings, 1 for findings, and 2 for a rejected, failed or blocked request. The demo and self-test return 0 on expected results, including deliberately injected violations. A zero count can indicate an inactive condition or an empty domain. Inspect each operation's output contract. Basic spacing records violations only.
+Use `frc-core capabilities` to inspect `backend_scopes`. Two backends implement `local_masked_spacing`. Select the scope by backend and operation. The vertical lattice uses a 20 nm step. Signed cuts and net spacing require supported profile identifiers.
 
-## Supported operations
-
-Five quantities have a high-level field compiler. The other operations require explicit programs. [The dispatch tests](../tests/test_geometry_profiles.py) show construction of every operation and layer mapping. Dispatch tests check reachability. They do not establish that every process interpretation is correct.
-
-| Family | Operations | Scope |
-| --- | --- | --- |
-| Basic (5) | `width`, `spacing`, `area`, `void_area`, `interaction` | Rectangular width, opposing boundary edges, merged components, bounded holes and positive overlap |
-| Orientation and limits (4) | `vertical_edge_lattice`, `vertical_rectangle`, `conditional_max_width`, `conditional_max_spacing` | Vertical grid uses a 20 nm teaching step. Conditional checks take an explicit maximum and triggering dimension. |
-| Local and regional (5) | `local_min_width`, `regional_min_width`, `regional_min_spacing`, `local_masked_spacing`, `conditional_masked_max_spacing` | Explicit mask and zone layers, projected fragments, declared evaluation order |
-| Context (8) | `direction_spacing`, `euclidean_spacing`, `signed_cut_spacing`, `euclidean_cut_spacing`, `expanded_cut_spacing`, `enclosure`, `expanded_enclosure`, `different_net_spacing` | Rectangles, declared axes, gate association, selected teaching policies and geometric networks |
-
-For the two implementations of `local_masked_spacing`, use `default_scope(operation, backend=backend)`. For other operations the default scope can be obtained by operation name. The reserved `SYN.VOID` profile requires one connected film built from rectangles and a 200,000 nm² minimum. For other thresholds use your own identifier with the generic void operation. The independent comparison applies to the reserved profile only.
-
-The [oracle](../frc_core/backends/void_reference.py) partitions rectangles at unique x and y coordinates. A grid of corner updates and a two-dimensional prefix sum recover material occupancy. Four-neighbour flood fill separates exterior background from holes. Each bounded component sums its own cell areas. Occupancy work after coordinate sorting scales with rectangle count plus grid size. The grid is capped at 100,000 cells.
-
-## Source reading and data handling
-
-`python -m examples.spacing` uses [a hand-written response](../examples/response.synthetic.json). The live reader is optional. Model outputs never authorize execution. No model is trained or distributed here.
+### Spacing
 
 ```bash
-frc-core prepare-pdf --pdf path/to/authorised.pdf --pages 1,2 --out runs/pages
+python -m examples.spacing --out runs/spacing
+frc-core verify
 ```
 
-For a live request, review the [provider template](../examples/provider.template.json) locally. Copy only authorised entries from the generated `pages` array. Choose the endpoint and model, set the named environment variable outside the repository, and explicitly allow the upload only after verifying its content. The reader posts the selected text and optional images to that endpoint. Use `frc-core read-pages --request path/to/reviewed-request.json --out runs/proposal.json`. The stdin agent rejects this network action. Run only trusted requests. Paths, page extracts, quotes and layout geometry may appear in generated files. Keep them private.
+The example generates a PDF, validates a fixed response against its text and compares the response with a separately defined rule. The compiler converts parallel run length (PRL) ≥ 200 nm to PRL > 199 nm on the integer grid. The geometry engine indexes facing edges, measures their common projection and tests the gap.
 
-## Electrical and device experiments
+| Gap (nm) | PRL (nm) | Findings per format | Reason |
+| ---: | ---: | ---: | --- |
+| 119 | 199 | 0 | Condition inactive |
+| 119 | 200 | 1 | Gap below minimum |
+| 120 | 200 | 0 | Gap at minimum |
+| 121 | 201 | 0 | Gap above minimum |
 
-- [Antenna](../frc_core/antenna.py) builds per-stage conductive components from positive-area via overlap. Ratios use exact fractions and planar gate area. [The tests](../tests/test_antenna.py) compare marker geometry by symmetric difference with KLayout for one area-charge layer, one stage and a bounded integer limit.
-- [Device comparison](../frc_core/electrical.py) indexes devices by instance path and object ID. It checks model, terminal networks, units, counts and explicit source/drain policy. Voltage deltas use simultaneous voltages within one scenario. Run `frc-core compare-devices --request examples/device-comparison.synthetic.json` and `frc-core compare-voltages --request examples/electrical.template.json`.
-- [The teaching inverter](../examples/inverter.py) builds one synthetic cell, a two-device reference and a fixed profile token. The token identifies a demonstration configuration. The adapter's historical `deck_path` field points to this token. Synthetic layers 1 through 12 are defined in [the device extractor](../frc_core/adapters/_svt_device.py). Direct contact layers replace process-specific material derivations. Disconnect the substrate tap to test body bias separately from gate, drain and source. General extraction, automatic voltage propagation and process-specific isolation models remain outside scope.
+Inspect `runs/spacing/gds-119-200/report.html`. The [independent sweep](../frc_core/verification.py) uses a 73 nm gap limit, a 137 nm PRL threshold, five values per dimension, two operators, eight transforms and two formats. It expects 160 violations and 640 clear cases.
 
-## Reproducibility
+### Enclosed voids
 
-The reference run used CPython 3.12 on macOS arm64 with [pinned package versions](../requirements-py312.txt). It passed 218 tests and the 10 cases in `frc-core selftest`. The original runtime has two package namespaces. `frc_core` owns this distribution's version. The lower-level reader retains its own version.
+```bash
+frc-core demo --out runs/voids
+frc-core selftest --out runs/boundaries
+```
 
-When comparing runs, use measurements, placements, marker geometry and verdicts. Timestamps in generated layouts, file digests, elapsed times and absolute paths may differ. Retain the entire run folder locally for inspection. The code is designed for bounded, trusted research inputs. Very dense pair searches can reach resource limits. No production layout, vendor rules, model credentials, historic outputs or reference signoff runs are part of this release.
+The demo locates two 100,000 nm² voids below a 200,000 nm² minimum. It compares both layout formats. A separate [integer-grid calculation](../frc_core/backends/void_reference.py) uses coordinate compression, prefix sums and four-neighbour connectivity to check each area, bounding box and verdict. The reserved `SYN.VOID` profile requires a single connected film of rectangles and permits up to 100,000 grid cells.
+
+## Electrical checks
+
+```bash
+frc-core antenna --request project/antenna.json
+frc-core antenna-compare --request project/antenna.json
+frc-core compare-devices --request project/examples/device-comparison.synthetic.json
+frc-core compare-voltages --request project/examples/electrical.template.json
+python -m examples.inverter --out runs/connected
+python -m examples.inverter --disconnect --out runs/open
+```
+
+- **Antenna.** At the selected etch stage, 1,010 nm² of metal connects to a 100 nm² planar gate. The ratio exceeds 10, so the first command exits with 1. The second compares marker geometry with KLayout and exits with 0 on agreement. Native comparison supports one stage, one charge layer and an integer area-ratio limit.
+- **Devices.** Match by instance path and object ID. Compare terminal nets, model, dimensions and counts under the supplied source/drain policy.
+- **Voltages.** Compare absolute net differences within each declared scenario. Inputs supply the voltages and limits.
+- **Inverter.** The [synthetic adapter](../frc_core/adapters/) extracts two devices on twelve layers. Removing a substrate contact preserves the labels but changes the NMOS body connection. The disconnected case exits with 1. The adapter supports this circuit profile only.
+
+## Source review
+
+```bash
+frc-core prepare-pdf --pdf manual.pdf --pages 1,2 --out runs/pages
+```
+
+Page numbers are one-based physical indices. Extract up to 32 pages per batch. The [reader](../frc_core/provider.py) checks response structure, page references and literal quotations. Review figures, footnotes, exceptions and layer assignments before compiling a rule.
+
+For text evidence, quote the quantity, comparator, value and unit together, such as `spacing >= 120 nm`. Use `width`, `spacing`, `gap`, `area`, `void area`, `hole area` or `window area`. Evidence flags distinguish a matched quotation, registered page text and verified document bytes.
+
+Remote reading is optional. Copy the [request template](../examples/provider.template.json) outside the repository. Set the endpoint, model and credential environment variable. Review the selected text and optional images before setting `allow_external_source_upload` to `true`. Only then run `frc-core read-pages --request request.json --out proposal.json`. The JSON stdin interface rejects remote reading. Keep source extracts, layout coordinates and run directories private.
+
+## Automation and builds
+
+```bash
+printf '%s' '{"action":"capabilities"}' | frc-core agent
+python -m pip wheel --no-deps . -w dist
+python -m pytest -q
+```
+
+The JSON interface reads one request from stdin and returns one object on stdout. Use `input` for the command payload and `output` for a new run directory. Request paths resolve from the working directory.
+
+The [wheel](../build_backend.py) includes both runtime packages and the sample files used by `init`. The [distribution tests](../tests/test_distribution.py) verify clean imports, repeatable builds and project relocation. The reference environment uses CPython 3.12, KLayout 0.30.2 and gdstk 0.9.61 on macOS arm64. Live extraction accuracy and foundry equivalence remain unmeasured.
