@@ -112,6 +112,10 @@ def test_archives_are_repeatable_and_scoped(tmp_path, build, monkeypatch):
 def test_reference_spacing_matrix():
     result = verify()
     assert result["cases"] == 800
+    cases = result["index_check"]
+    assert cases["rectangles"] == 256 and set(cases["formats"]) == {"gds", "oas"}
+    for stats in cases["formats"].values():
+        assert stats == dict(findings=164, indexed_comparisons=187, exhaustive_comparisons=131072)
     assert result["expected_findings"] == 160 and result["expected_clear"] == 640
 
 
