@@ -228,6 +228,10 @@ def _coverage(record, executions):
     excerpt = proof.get("quote") or source.get("text", "")
     page = proof.get("physical_page")
     pointer = f"Page {page}" if page else proof.get("kind", "Source").replace("_", " ").capitalize()
+    if proof.get("pdf_page_text_verified"):
+        pointer += " · PDF text verified"
+    elif page:
+        pointer += " · Page text supplied"
     issues = list(record.get("blockers", []))
     notes = []
     for index in record.get("program_indices", []):

@@ -7,6 +7,8 @@ from decimal import Decimal, InvalidOperation, localcontext
 from pathlib import Path
 
 from .geometry_runtime import default_scope, digest, validate_program
+from .io import decimal_token, sha256
+from .pdf_source import extract_text
 
 MAX_RULES = 10000
 RULE_FIELDS = {
@@ -28,14 +30,6 @@ UNITS = {
 }
 
 
-def _sha(path):
-    h = hashlib.sha256()
-    with Path(path).open("rb") as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            h.update(block)
-    return h.hexdigest()
-
-
 def _identity(value, label):
     if not isinstance(value, str) or not value.strip() or len(value) > 512:
         raise ValueError("Explicit nonempty " + label + " required")
@@ -49,11 +43,7 @@ def _list(value, label):
 
 
 def _number(value, unit, dimension, *, positive=True):
-    if (
-        not isinstance(value, str)
-        or len(value) > 128
-        or not re.fullmatch(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", value)
-    ):
+    if not decimal_token(value):
         raise ValueError("Quantity must be an exact decimal string")
     if unit not in UNITS or UNITS[unit][0] != dimension:
         raise ValueError("Unknown unit or mismatched physical dimension")
@@ -76,7 +66,7 @@ def _number(value, unit, dimension, *, positive=True):
     return int(converted)
 
 
-def _source(source, documents):
+def _source(source, documents, checked):
     if not isinstance(source, dict) or not {"kind", "text"} <= set(source):
         raise ValueError("Source kind and literal text required")
     _identity(source["kind"], "source kind")
@@ -113,7 +103,7 @@ def _source(source, documents):
     ):
         raise ValueError("Source quote must occur verbatim in source text")
     verified = False
-    text_bound = False
+    text_bound = pdf_matched = False
     entry = documents.get(sha)
     if entry is not None:
         if not isinstance(entry, dict):
@@ -125,10 +115,21 @@ def _source(source, documents):
                 or path.is_symlink()
                 or not path.is_file()
                 or path.stat().st_size > 512 * 1024 * 1024
-                or _sha(path) != sha
+                or (sha not in checked and sha256(path) != sha)
             ):
                 raise ValueError("Source document missing, over capacity or wrong SHA256")
             verified = True
+            # Keep the cache within this compilation. A matching file hash and two
+            # matching JSON strings alone do not bind text to a physical PDF page.
+            cache = checked.setdefault(sha, {})
+            if source["kind"] == "page_text":
+                if page not in cache:
+                    if len(cache) >= 32:
+                        raise ValueError("At most 32 PDF pages per document")
+                    cache[page] = extract_text(path, page, sha)
+                if cache[page] != source["text"]:
+                    raise ValueError("Source text differs from the physical PDF page")
+                pdf_matched = True
         if "pages" in entry:
             pages = entry["pages"]
             if not isinstance(pages, list):
@@ -153,20 +154,53 @@ def _source(source, documents):
         "quote_verified": True,
         "document_bytes_verified": verified,
         "registered_page_text_matched": text_bound,
+        "pdf_page_text_verified": pdf_matched,
         "formal_approval": False,
     }
+
+
+def _check_span(page, quote):
+    """Reject cuts through units or condition clauses in the same sentence."""
+    quote = quote.strip()
+    start = page.index(quote)
+    end = start + len(quote)
+    if page.find(quote, start + 1) >= 0:
+        raise ValueError("Ambiguous page quotation. Include a unique rule identifier")
+    if (start and page[start - 1].isalnum() and quote[0].isalnum()) or (
+        end < len(page) and (page[end].isalnum() or page[end] in "_/^")
+    ):
+        raise ValueError("The quotation cuts through a source token")
+    # A line wrap is not a sentence boundary. Limit context to this assertion.
+    split = r"[.!?](?=\s|$)"
+    before = re.split(split, page[:start])[-1]
+    after = (
+        ""
+        if quote.endswith((".", "?", "!")) and (end == len(page) or page[end].isspace())
+        else re.split(split, page[end:], maxsplit=1)[0]
+    )
+    if re.search(
+        r"\b(?:PRL|if|when|unless|except|provided|where|otherwise|only|without|not|parallel\s+run\s+length)\b|[<>≤≥=]",
+        before + " " + after,
+        re.I,
+    ):
+        raise ValueError("Quotation omits a condition or comparison in its source sentence")
+    if re.search(r"\b(?:unless|except|otherwise|excluding)\b", quote, re.I):
+        raise ValueError("An exception in the source requires separate review")
 
 
 def _witness(source, constraint, conditions, quantity):
     """Conservative lexical check, not a claim that text semantics are approved."""
     if source["kind"] == "synthetic":
         return
+    if source["kind"] == "page_text":
+        _check_span(source["text"], source["quote"])
     text = source["quote"].replace("μ", "u").replace("µ", "u").replace("²", "2")
     text = text.replace("≥", ">=").replace("≤", "<=")
 
     # Each literal PRL comparison needs its own declared condition.
     guards = re.findall(r"\bPRL\s*(?:>=|<=|>|<|=)", text, flags=re.I)
-    if len(guards) != len(conditions):
+    mentions = re.findall(r"\b(?:PRL|parallel\s+run\s+length)\b", text, flags=re.I)
+    if len(guards) != len(conditions) or len(mentions) != len(guards):
         raise ValueError("Quoted PRL comparisons differ from declared conditions")
 
     def witnessed(item, prefix=""):
@@ -194,6 +228,15 @@ def _witness(source, constraint, conditions, quantity):
         label = r"(?<![\w])(?:" + labels[quantity] + r")\s*:?[ ]*"
         return re.search(label + token, normalized, re.IGNORECASE) is not None
 
+    if source["kind"] == "page_text" and quantity == "spacing":
+        if len(re.findall(r"[<>]=?|=", text)) != 1 + len(conditions):
+            raise ValueError(
+                "Only one spacing minimum and one optional PRL comparison are supported"
+            )
+        if re.search(r"\b(?:not|without|or|provided|where|only)\b", text, re.I) or (
+            re.search(r"\b(?:when|if)\b", text, re.I) and not conditions
+        ):
+            raise ValueError("Unsupported spacing qualifier requires manual review")
     if constraint["operator"] != "forbid":
         if not witnessed(constraint):
             raise ValueError(
@@ -206,7 +249,7 @@ def _witness(source, constraint, conditions, quantity):
             raise ValueError("Complete condition must be witnessed in the quoted source span")
 
 
-def _compile_one(rule, documents):
+def _compile_one(rule, documents, checked):
     if not isinstance(rule, dict) or set(rule) != RULE_FIELDS:
         raise ValueError("Rule fields must exactly match the explicit versioned rule schema")
     for key in ("rule_id", "occurrence_id"):
@@ -275,7 +318,7 @@ def _compile_one(rule, documents):
                 "identity": "integer_PRL_ge_T_iff_PRL_gt_T_minus_1",
                 "required_coordinate_grid_nm": 1,
             }
-    evidence = _source(rule["source"], documents)
+    evidence = _source(rule["source"], documents, checked)
     _witness(rule["source"], c, conditions, q)
     p = {
         "backend": "frc_source_batch_geometry_v1",
@@ -334,6 +377,7 @@ def compile_rules(document):
         )
     if len(set(identities)) != len(identities):
         raise ValueError("Duplicate rule/occurrence identity")
+    checked = {}
     programs = []
     coverage = []
     for index, item in enumerate(items):
@@ -357,7 +401,7 @@ def compile_rules(document):
                         "Explicit program requires retained source or synthetic provenance"
                     )
                 if p["source"].get("kind"):
-                    evidence = _source(p["source"], documents)
+                    evidence = _source(p["source"], documents, checked)
                 else:
                     evidence = {
                         "kind": "legacy_explicit_program_source",
@@ -370,7 +414,7 @@ def compile_rules(document):
                 if item.get("unknown"):
                     raise ValueError("Explicit program retains unresolved fields")
             else:
-                p, evidence = _compile_one(item, documents)
+                p, evidence = _compile_one(item, documents, checked)
             record.update(
                 state="locally_compiled_explicit_fields"
                 if not explicit

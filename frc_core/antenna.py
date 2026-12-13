@@ -13,6 +13,8 @@ from pathlib import Path
 
 import klayout.db as k
 
+from .io import decimal_token
+
 
 class Rejected(ValueError):
     """Unsupported, ambiguous, incomplete or over-budget antenna input."""
@@ -33,7 +35,7 @@ def _digest(value):
 
 
 def _fraction(value, name):
-    if not isinstance(value, str) or not value.strip() or len(value) > 128:
+    if not decimal_token(value):
         raise Rejected(name + " must be a bounded exact decimal string")
     try:
         decimal = Decimal(value)

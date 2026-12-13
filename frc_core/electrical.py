@@ -8,6 +8,8 @@ identity-mapped record and a declared comparison policy.
 from decimal import Decimal, InvalidOperation, localcontext
 from functools import wraps
 
+from .io import decimal_token
+
 
 class Rejected(ValueError):
     """Input is incomplete, ambiguous, unsupported, or outside the capacity."""
@@ -46,7 +48,7 @@ def _exact(function):
 
 def quantity(value):
     """Read a finite decimal string without silent float conversion."""
-    if not isinstance(value, str) or not value.strip() or len(value) > 128:
+    if not decimal_token(value):
         raise Rejected("Quantity must be a finite decimal string with an explicit field unit")
     try:
         result = Decimal(value)
@@ -255,7 +257,7 @@ def compare_voltages(scenarios, limits):
         threshold = quantity(limit["limit_V"])
         if threshold <= 0 or limit["operator"] not in (">", ">="):
             raise Rejected("Positive explicit limit and supported finding endpoint required")
-        details = []
+        details, deltas = [], []
         for mode in limit["scenario_ids"]:
             evaluated += 1
             if evaluated > 100000:
@@ -264,6 +266,7 @@ def compare_voltages(scenarios, limits):
                 raise Rejected("Missing net voltage in a selected simultaneous scenario")
             a, b = limit["nets"]
             delta = abs(modes[mode][a] - modes[mode][b])
+            deltas.append(delta)
             violation = delta > threshold if limit["operator"] == ">" else delta >= threshold
             details.append({"scenario_id": mode, "delta_V": str(delta), "violation": violation})
         rows.append(
@@ -272,7 +275,7 @@ def compare_voltages(scenarios, limits):
                 "nets": list(limit["nets"]),
                 "limit_V": limit["limit_V"],
                 "operator": limit["operator"],
-                "same_scenario_max_delta_V": str(max(quantity(r["delta_V"]) for r in details)),
+                "same_scenario_max_delta_V": str(max(deltas)),
                 "comparisons": details,
             }
         )

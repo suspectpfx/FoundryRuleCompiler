@@ -34,6 +34,7 @@ def capabilities():
             "capabilities",
             "init",
             "verify",
+            "compare_spacing",
             "compile",
             "check",
             "demo",
@@ -234,13 +235,26 @@ def dispatch(request, base=None):
         from .rules import compile_rules
 
         return compile_rules(data)
-    if action in ("check", "demo", "selftest", "doctor", "prepare_pdf", "init", "reconcile"):
+    if action in (
+        "check",
+        "demo",
+        "selftest",
+        "doctor",
+        "prepare_pdf",
+        "init",
+        "reconcile",
+        "compare_spacing",
+    ):
         if not isinstance(request.get("output"), str) or not request["output"].strip():
             raise ValueError("New output directory required")
     if action == "init":
         from .workspace import initialize
 
         return initialize(resolve(request["output"], base))
+    if action == "compare_spacing":
+        from .spacing_diff import compare_spacing
+
+        return compare_spacing(data, base, resolve(request["output"], base))
     if action == "reconcile":
         from .review import reconcile
 
@@ -314,6 +328,7 @@ def main(argv=None):
         ("compile", "rules", "Validate a rule document and print its execution plan"),
         ("reconcile", "request", "Compare a saved response with a PDF and reviewed rules"),
         ("read-pages", "request", "Submit approved pages to a configured endpoint"),
+        ("compare-spacing", "request", "Find and replay differences between spacing rules"),
         ("compare-devices", "request", "Compare device records and terminal connections"),
         ("compare-voltages", "request", "Check voltage limits within each scenario"),
         ("antenna", "request", "Check conductor ratios by etch stage"),
@@ -322,7 +337,7 @@ def main(argv=None):
     ):
         a = s.add_parser(name, help=description, description=description)
         a.add_argument("--" + flag, required=True, metavar="FILE", help="Input JSON")
-        a.add_argument("--out", required=name in ("check", "reconcile"))
+        a.add_argument("--out", required=name in ("check", "reconcile", "compare-spacing"))
     a = s.add_parser("prepare-pdf", help="Extract selected physical pages locally")
     a.add_argument("--pdf", required=True)
     a.add_argument("--pages", required=True)
@@ -376,6 +391,7 @@ def main(argv=None):
             "doctor",
             "prepare-pdf",
             "reconcile",
+            "compare-spacing",
         ) and getattr(args, "out", None):
             destination = Path(args.out)
             if destination.exists() or destination.is_symlink() or not destination.parent.is_dir():

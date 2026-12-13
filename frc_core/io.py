@@ -3,7 +3,18 @@
 import hashlib
 import json
 import math
+import re
 from pathlib import Path
+
+
+def decimal_token(value):
+    """Use the same ASCII decimal syntax for all physical measurements."""
+    return (
+        isinstance(value, str)
+        and len(value) <= 128
+        and re.fullmatch(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", value)
+        is not None
+    )
 
 
 def sha256(path):
