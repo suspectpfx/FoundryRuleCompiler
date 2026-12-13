@@ -3,6 +3,7 @@
 !/.gitignore
 !/.gitattributes
 !/README.md
+!/MANIFEST.in
 !/NOTICE.txt
 !/pyproject.toml
 !/build_backend.py
@@ -18,6 +19,7 @@
 !/docs/
 !/docs/*.md
 !/docs/spacing.svg
+!/docs/results.csv
 !/.github/
 !/.github/workflows/
 !/.github/workflows/test.yml
@@ -26,6 +28,7 @@
 !/examples/*.template.json
 !/examples/inverter.py
 !/examples/spacing.py
+!/examples/study.py
 !/examples/__init__.py
 __pycache__/
 .*cache/
