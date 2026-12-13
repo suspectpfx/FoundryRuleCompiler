@@ -9,11 +9,12 @@ import tarfile
 import zipfile
 from pathlib import Path
 
+from frc_core import __version__
 from frc_core.workspace import SAMPLE_FILES
 
 ROOT = Path(__file__).resolve().parent
 NAME = "foundry_rule_compiler_core"
-VERSION = "0.5.0+synthetic.2"
+VERSION = __version__
 DIST = f"{NAME}-{VERSION}.dist-info"
 DEPS = [
     "klayout==0.30.2",
@@ -107,6 +108,7 @@ def build_sdist(sdist_directory, config_settings=None):
         "build_backend.py",
         "requirements-py312.txt",
         "docs/implementation.md",
+        "docs/spacing.svg",
         *("examples/" + name for name in SAMPLE_FILES),
         "tests/test_*.py",
         "frc_core/**/*.py",

@@ -1,41 +1,41 @@
 # FoundryRuleCompiler
 
-Compile design rules into geometric checks for hierarchical GDSII and OASIS layouts. Each finding links the rule to its source, measured geometry and instance path.
+FoundryRuleCompiler checks reviewed design rules against hierarchical GDSII and OASIS layouts. It compares model proposals with quoted PDF text and independently supplied rule fields. The compiler converts those fields to integer geometry tests and reports the measured edges, source page and instance path.
 
-## Quick start
+## A one-nanometre boundary
 
-Use Python 3.12 from the repository root. The examples run offline after installation.
+Two facing edges require a **120 nm gap** when their parallel run length (PRL) reaches **200 nm**. The same 119 nm gap produces different results on either side of that boundary.
+
+![Three measured cases. A 119 nm gap is inactive at 199 nm PRL and violates the rule at 200 nm. A 120 nm gap meets the minimum.](docs/spacing.svg)
+
+## Run the example
+
+Use Python 3.12 from the repository root. After installation, the example runs offline with a synthetic PDF and a fixed response.
 
 ```bash
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -c requirements-py312.txt '.[test]'
-frc-core init --out project
-frc-core check --submission project/submission.json --out results
+python -m examples.spacing --out run
 ```
 
-Open `results/report.html`. The sample produces **one finding** and exits with code **1**. The measured gap is 119 nm. At a parallel run length of 200 nm, the rule requires 120 nm.
+Expect **0, 1, 0, 0** findings in each format and exit code **0**. Open `run/gds-119-200/report.html` to inspect the flagged pair. Each run needs a fresh output directory.
 
-## Verification
+## Read the code
+
+1. [Reconcile source evidence](frc_core/review.py) with reviewed rules. Missing conditions and conflicting fields block compilation.
+2. [Compile thresholds](frc_core/rules.py) on a 1 nm grid. Integer PRL ≥ 200 becomes PRL > 199.
+3. [Place the hierarchy](foundry_rule_compiler/layout/flatten.py) and [measure facing edges](frc_core/backends/semantic_program.py) using a bounding-box index.
+
+## Verify
 
 ```bash
 python -m pytest -q
 frc-core verify
-frc-core selftest --out selftest
 ```
 
-The spacing sweep checks 800 combinations of dimensions, endpoint operators, placement transforms and file formats. The self-test covers enclosed voids and invalid inputs.
+The [boundary sweep](frc_core/verification.py) checks 800 combinations. On a separate [256-rectangle layout](frc_core/index_check.py), the index reduces candidate comparisons from 131,072 to 187 per format. Indexed search, exhaustive search and independent coordinate arithmetic agree on all 164 findings.
 
-## Code
+[Technical reference](docs/implementation.md) · [Tests](tests/) · [Attribution](NOTICE.txt)
 
-| Component | Entry point |
-| --- | --- |
-| Source review | [PDF extraction](frc_core/pdf_source.py) · [Citation validation](frc_core/provider.py) |
-| Compilation | [Rule fields](frc_core/rules.py) · [Execution plan](frc_core/geometry_runtime.py) |
-| Geometry | [Hierarchy](foundry_rule_compiler/layout/flatten.py) · [Measurements](frc_core/backends/semantic_program.py) · [Void reference](frc_core/backends/void_reference.py) |
-| Electrical checks | [Antenna](frc_core/antenna.py) · [Devices and voltages](frc_core/electrical.py) |
-| End-to-end examples | [Spacing](examples/spacing.py) · [Inverter](examples/inverter.py) |
-
-[Technical reference](docs/implementation.md) · [Attribution and scope](NOTICE.txt)
-
-This research edition uses synthetic layers, rules and circuits. Production signoff is outside its scope.
+This research edition uses synthetic data. It does not establish live extraction accuracy or production signoff.

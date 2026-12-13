@@ -17,6 +17,10 @@
 !/tests/test_*.py
 !/docs/
 !/docs/*.md
+!/docs/spacing.svg
+!/.github/
+!/.github/workflows/
+!/.github/workflows/test.yml
 !/examples/
 !/examples/*.synthetic.json
 !/examples/*.template.json

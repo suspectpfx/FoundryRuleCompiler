@@ -1,4 +1,4 @@
-FoundryRuleCompiler 0.5.0+synthetic.2
+FoundryRuleCompiler 0.5.0+synthetic.3
 
 Original modules by @suspectpfx. This distribution adds a synthetic process
 profile, example circuits, validation checks and packaging for public review.

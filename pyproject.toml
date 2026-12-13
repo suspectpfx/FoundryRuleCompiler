@@ -5,7 +5,7 @@ backend-path = ["."]
 
 [project]
 name = "foundry-rule-compiler-core"
-version = "0.5.0+synthetic.2"
+version = "0.5.0+synthetic.3"
 description = "Design rule compilation and physical verification for GDSII and OASIS"
 requires-python = ">=3.10"
 dependencies = ["klayout==0.30.2", "gdstk==0.9.61", "pypdfium2==4.30.0", "Pillow>=10,<13", "jsonschema>=4.20,<5"]
@@ -16,13 +16,9 @@ test = ["pytest>=8,<9"]
 [project.scripts]
 frc-core = "frc_core.cli:main"
 
-[tool.setuptools.packages.find]
-where = ["."]
-include = ["frc_core*", "foundry_rule_compiler*"]
-exclude = ["tests*"]
-
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
 
 [tool.ruff]
 line-length = 100
