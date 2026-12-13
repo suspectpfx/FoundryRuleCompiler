@@ -1,4 +1,4 @@
-"""CLI and one-request JSON Agent interface; no model-generated code execution."""
+"""Command-line interface and single-request JSON protocol."""
 
 import argparse
 import json
@@ -26,7 +26,14 @@ def capabilities():
             "versioned rule fields or explicit programs",
         ],
         "cli_only": ["read_pages"],
+        "backend_scopes": {
+            backend: {op: default_scope(op, backend=backend) for op in ops}
+            for backend, ops in BACKENDS.items()
+        },
         "actions": [
+            "capabilities",
+            "init",
+            "verify",
             "compile",
             "check",
             "demo",
@@ -88,7 +95,15 @@ def check(submission, base, output):
         else read_json(resolve(submission["rules_path"], base))
     )
     plan = compile_rules(document)
+    if not isinstance(submission.get("top_cell"), str) or not submission["top_cell"].strip():
+        raise ValueError("A root cell name is required")
+    if not isinstance(submission.get("layer_mapping"), dict) or not submission["layer_mapping"]:
+        raise ValueError("A layer mapping is required")
+    limits = submission.get("limits", {})
+    if not isinstance(limits, dict) or set(limits) - {"work_limit", "output_limit", "max_polygons"}:
+        raise ValueError("Unknown execution limit")
     out = fresh_directory(output)
+    write_json(out / "checking-plan.json", plan)
     if plan["status"] == "blocked":
         result = dict(
             plan,
@@ -97,12 +112,8 @@ def check(submission, base, output):
             actual_geometry_recomputed=False,
             reason="Every declared requirement must compile before running this submission",
         )
-        write_json(out / "checking-plan.json", plan)
         publish(out, result)
         return result
-    limits = submission.get("limits", {})
-    if not isinstance(limits, dict) or set(limits) - {"work_limit", "output_limit", "max_polygons"}:
-        raise ValueError("Unknown execution limit")
     result = check_programs(
         path,
         submission.get("top_cell"),
@@ -133,7 +144,6 @@ def check(submission, base, output):
         top=submission["top_cell"],
         mapping=submission["layer_mapping"],
     )
-    write_json(out / "checking-plan.json", plan)
     return result
 
 
@@ -207,12 +217,22 @@ def demo(output):
 
 def dispatch(request, base=None):
     if not isinstance(request, dict) or set(request) - {"action", "input", "output"}:
-        raise ValueError("Agent request requires action/input/output fields")
+        raise ValueError("Expected action, input and optional output")
     action = request.get("action")
     data = request.get("input", {})
     base = Path(base or Path.cwd())
     if action == "capabilities":
         return capabilities()
+    if action in {"init", "demo", "verify", "selftest", "capabilities"} and data != {}:
+        raise ValueError("This action accepts no input fields")
+    if action == "verify":
+        from .verification import verify
+
+        return verify()
+    if action == "init":
+        from .workspace import initialize
+
+        return initialize(resolve(request["output"], base))
     if action == "compile":
         from .rules import compile_rules
 
@@ -244,10 +264,6 @@ def dispatch(request, base=None):
         return prepare_pdf(
             resolve(data["pdf_path"], base), resolve(request["output"], base), data["pages"]
         )
-    if action == "read_pages":
-        from .provider import read_pages
-
-        return read_pages(data)
     if action == "compare_devices":
         from .electrical import compare_devices
 
@@ -267,37 +283,42 @@ def dispatch(request, base=None):
         from .adapters.svt_assembly import check as svt_check
 
         return svt_check(data)
-    raise ValueError("Unknown Agent action; no implicit pass")
+    raise ValueError("Unknown JSON action")
 
 
 def main(argv=None):
     p = argparse.ArgumentParser(
-        prog="frc-core", description="Read explicit rules and measure actual GDS/OASIS geometry"
+        prog="frc-core", description="Compile design rules and check GDSII or OASIS layouts."
     )
     p.add_argument("--version", action="version", version=__version__)
     s = p.add_subparsers(dest="command", required=True)
-    s.add_parser("capabilities")
+    s.add_parser("capabilities", help="List operations, backend scopes and limits")
+    s.add_parser("verify", help="Run the offline spacing matrix across both layout formats")
     s.add_parser("agent", help="one JSON request on stdin, one JSON response on stdout")
-    for name in ("demo", "selftest"):
-        a = s.add_parser(name)
+    for name, description in (
+        ("init", "Create a working example with layouts, inputs and scripts"),
+        ("demo", "Compare individual voids in GDSII and OASIS"),
+        ("selftest", "Check geometry boundaries and rejection paths"),
+    ):
+        a = s.add_parser(name, help=description)
         a.add_argument("--out", required=True)
-    a = s.add_parser("doctor")
+    a = s.add_parser("doctor", help="Inspect KLayout plugin metadata")
     a.add_argument("--out", required=True)
     a.add_argument("--quarantine-metadata", action="store_true")
-    for name, flag in (
-        ("check", "submission"),
-        ("compile", "rules"),
-        ("read-pages", "request"),
-        ("compare-devices", "request"),
-        ("compare-voltages", "request"),
-        ("antenna", "request"),
-        ("antenna-compare", "request"),
-        ("svt-assembly", "request"),
+    for name, flag, description in (
+        ("check", "submission", "Measure a layout and write reports"),
+        ("compile", "rules", "Validate a rule document and print its execution plan"),
+        ("read-pages", "request", "Submit approved pages to a configured endpoint"),
+        ("compare-devices", "request", "Compare device records and terminal connections"),
+        ("compare-voltages", "request", "Check voltage limits within each scenario"),
+        ("antenna", "request", "Check conductor ratios by etch stage"),
+        ("antenna-compare", "request", "Compare antenna markers with KLayout"),
+        ("svt-assembly", "request", "Check synthetic inverter and tap connectivity"),
     ):
-        a = s.add_parser(name)
-        a.add_argument("--" + flag, required=True)
+        a = s.add_parser(name, help=description, description=description)
+        a.add_argument("--" + flag, required=True, metavar="FILE", help="Input JSON")
         a.add_argument("--out", required=name == "check")
-    a = s.add_parser("prepare-pdf")
+    a = s.add_parser("prepare-pdf", help="Extract selected physical pages locally")
     a.add_argument("--pdf", required=True)
     a.add_argument("--pages", required=True)
     a.add_argument("--out", required=True)
@@ -308,10 +329,10 @@ def main(argv=None):
             base = Path.cwd()
             if request.get("action") == "read_pages":
                 raise ValueError("Use read-pages with a locally reviewed provider request")
-        elif args.command == "capabilities":
-            request = {"action": "capabilities"}
+        elif args.command in ("capabilities", "verify"):
+            request = {"action": args.command}
             base = Path.cwd()
-        elif args.command in ("demo", "selftest"):
+        elif args.command in ("demo", "selftest", "init"):
             request = {"action": args.command, "output": args.out}
             base = Path.cwd()
         elif args.command == "doctor":
@@ -341,16 +362,30 @@ def main(argv=None):
             request = {"action": args.command.replace("-", "_"), "input": read_json(source)}
             if args.out:
                 request["output"] = str(Path(args.out).absolute())
-        result = dispatch(request, base)
-        if (
-            args.command
-            not in ("check", "demo", "selftest", "doctor", "prepare-pdf", "agent", "capabilities")
-            and args.out
-        ):
-            output = Path(args.out)
-            if output.exists() or output.is_symlink():
-                raise ValueError("Existing output file will not be overwritten")
-            write_json(output, result)
+        destination = None
+        if args.command not in (
+            "init",
+            "check",
+            "demo",
+            "selftest",
+            "doctor",
+            "prepare-pdf",
+        ) and getattr(args, "out", None):
+            destination = Path(args.out)
+            if destination.exists() or destination.is_symlink() or not destination.parent.is_dir():
+                raise ValueError("Choose a new file in an existing output directory")
+        if args.command == "read-pages":
+            from .provider import read_pages
+
+            result = read_pages(request["input"])
+        else:
+            result = dispatch(request, base)
+        if destination is not None:
+            with destination.open("x", encoding="utf8") as stream:
+                json.dump(
+                    result, stream, ensure_ascii=False, indent=2, allow_nan=False, sort_keys=True
+                )
+                stream.write("\n")
         print(json.dumps(result, ensure_ascii=False, allow_nan=False))
         if result.get("status") == "blocked" or result.get("passed") is False:
             return 2

@@ -1,8 +1,4 @@
-"""Portable execution of explicit bounded checking programs on GDSII/OASIS.
-
-Programs are input data, never source code. This module measures actual placed
-geometry; it does not infer unresolved source meanings or grant qualification.
-"""
+"""Validate and execute geometry programs on placed GDSII and OASIS shapes."""
 
 import hashlib
 import json
@@ -247,7 +243,7 @@ def validate_program(program):
     elif op in guarded or op == "spacing":
         raise ValueError("Missing measurement axes")
     if any(
-        p.get(x) not in (False, None)
+        p.get(x) is not False and p.get(x) is not None
         for x in ("process_qualified", "whole_design_signoff", "full_semantics_approved")
     ):
         raise ValueError("Caller cannot establish process or production qualification")
@@ -332,17 +328,18 @@ def check_programs(
     output_limit=100000,
     max_polygons=250000,
 ):
-    """Measure every requested program; report incomplete/unsupported execution as failure.
-
-    The caller must separately validate the source, semantic authority and exact
-    process binding. This function accepts explicit checking programs and never
-    executes model-written Python or shell commands.
-    """
+    """Measure all programs. A failed operation blocks the submission."""
     _integer(work_limit, "work_limit", 1, 100000000)
     _integer(output_limit, "output_limit", 1, 1000000)
     _integer(max_polygons, "max_polygons", 1, 250000)
     if not isinstance(top, str) or not top.strip():
         raise ValueError("Exact selected TOP required")
+    if (
+        not isinstance(mapping, dict)
+        or not mapping
+        or any(not isinstance(k, str) or not k.strip() or k != k.strip() for k in mapping)
+    ):
+        raise ValueError("Layer names must be nonempty and trimmed")
     if not isinstance(programs, list) or not 1 <= len(programs) <= 10000:
         raise ValueError("Nonempty bounded program set required")
     programs = [validate_program(p) for p in programs]

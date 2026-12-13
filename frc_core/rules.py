@@ -1,8 +1,4 @@
-"""Strict, bounded translation of explicit rule fields into layout programs.
-
-Source text remains evidence. These functions do not infer a missing physical
-meaning, authorize a process, or treat an accepted local plan as chip signoff.
-"""
+"""Compile explicit rule fields into integer-grid measurement programs."""
 
 import hashlib
 import re
@@ -133,7 +129,14 @@ def _source(source, documents):
             pages = entry["pages"]
             if not isinstance(pages, list):
                 raise ValueError("Source pages must be an explicit list")
-            matches = [p for p in pages if isinstance(p, dict) and p.get("page") == page]
+            if any(
+                not isinstance(p, dict) or type(p.get("page")) is not int or p["page"] < 1
+                for p in pages
+            ):
+                raise ValueError("Registered pages require positive integer page numbers")
+            if len({p["page"] for p in pages}) != len(pages):
+                raise ValueError("Duplicate registered page number")
+            matches = [p for p in pages if p["page"] == page]
             if len(matches) != 1 or matches[0].get("text") != source["text"]:
                 raise ValueError("Source page text differs from the registered source document")
             text_bound = True
@@ -150,7 +153,7 @@ def _source(source, documents):
     }
 
 
-def _witness(source, constraint, conditions):
+def _witness(source, constraint, conditions, quantity):
     """Conservative lexical check, not a claim that text semantics are approved."""
     if source["kind"] == "synthetic":
         return
@@ -171,14 +174,23 @@ def _witness(source, constraint, conditions):
         )
         if prefix:
             return bool(re.search(r"(?<![\w])" + re.escape(prefix) + r"\s*" + token, text))
-        return any(
-            not re.search(r"\bPRL\s*$", text[: m.start()], re.I) for m in re.finditer(token, text)
-        )
+        # Restrict automatic evidence matching to explicit English quantity labels.
+        labels = {
+            "width": r"width",
+            "spacing": r"spacing|gap",
+            "area": r"(?<!void )(?<!hole )(?<!window )area",
+            "void_area": r"(?:void|hole|window)[ _]area",
+        }
+        normalized = " ".join(text.split())
+        label = r"(?<![\w])(?:" + labels[quantity] + r")\s*:?[ ]*"
+        return re.search(label + token, normalized, re.IGNORECASE) is not None
 
     if constraint["operator"] != "forbid":
         if not witnessed(constraint):
-            raise ValueError("Missing literal comparator, value and unit in source quote")
-    elif not re.search(r"not\s+allowed|prohibited|forbid|禁止", text, re.I):
+            raise ValueError(
+                "Source must pair the measured quantity with its comparator, value and unit"
+            )
+    elif not re.search(r"\b(?:not\s+allowed|prohibited|forbid(?:den)?)\b|\u7981\u6b62", text, re.I):
         raise ValueError("Interaction prohibition not witnessed in source quote")
     for condition in conditions:
         if not witnessed(condition, condition["quantity"]):
@@ -255,7 +267,7 @@ def _compile_one(rule, documents):
                 "required_coordinate_grid_nm": 1,
             }
     evidence = _source(rule["source"], documents)
-    _witness(rule["source"], c, conditions)
+    _witness(rule["source"], c, conditions, q)
     p = {
         "backend": "frc_source_batch_geometry_v1",
         "operation": q,

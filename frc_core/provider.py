@@ -1,8 +1,4 @@
-"""Bounded source reading through a user-configured OpenAI-compatible API.
-
-The returned descriptions are source-linked proposals. This module neither
-creates approvals nor executes code returned by a model.
-"""
+"""Validate page citations in local or remote Chat Completions responses."""
 
 from __future__ import annotations
 
