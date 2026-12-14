@@ -38,7 +38,7 @@ jobs:
       - name: Check the installed CLI outside the source tree
         working-directory: ${{ runner.temp }}
         run: |
-          frc-core verify
-          frc-core selftest --out selftest
-          frc-core init --out sample
-          frc-core antenna-compare --request sample/antenna.json
+          FoundryRuleCompiler verify
+          FoundryRuleCompiler selftest --out selftest
+          FoundryRuleCompiler init --out sample
+          FoundryRuleCompiler antenna-compare --request sample/antenna.json
