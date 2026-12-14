@@ -4,8 +4,8 @@ build-backend = "build_backend"
 backend-path = ["."]
 
 [project]
-name = "foundry-rule-compiler-core"
-version = "0.5.0+synthetic.4"
+name = "FoundryRuleCompiler"
+version = "0.5.1"
 description = "Design rule compilation and physical verification for GDSII and OASIS"
 requires-python = ">=3.10"
 dependencies = ["klayout==0.30.2", "gdstk==0.9.61", "pypdfium2==4.30.0", "Pillow>=10,<13", "jsonschema>=4.20,<5"]
@@ -14,6 +14,7 @@ dependencies = ["klayout==0.30.2", "gdstk==0.9.61", "pypdfium2==4.30.0", "Pillow
 test = ["pytest>=8,<9"]
 
 [project.scripts]
+FoundryRuleCompiler = "frc_core.cli:main"
 frc-core = "frc_core.cli:main"
 
 [tool.pytest.ini_options]

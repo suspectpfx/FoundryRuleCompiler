@@ -9,11 +9,11 @@ import tarfile
 import zipfile
 from pathlib import Path
 
-from frc_core import __version__
+from frc_core import __title__, __version__
 from frc_core.workspace import SAMPLE_FILES
 
 ROOT = Path(__file__).resolve().parent
-NAME = "foundry_rule_compiler_core"
+NAME = __title__.lower()
 VERSION = __version__
 DIST = f"{NAME}-{VERSION}.dist-info"
 DEPS = [
@@ -35,7 +35,7 @@ def get_requires_for_build_sdist(config_settings=None):
 
 def _metadata():
     return (
-        "Metadata-Version: 2.1\nName: foundry-rule-compiler-core\nVersion: "
+        f"Metadata-Version: 2.1\nName: {__title__}\nVersion: "
         + VERSION
         + "\nSummary: Design rule compilation and physical verification for GDSII and OASIS\nRequires-Python: >=3.10\n"
         + "".join("Requires-Dist: " + d + "\n" for d in DEPS)
@@ -47,8 +47,9 @@ def _distfiles():
     return {
         DIST + "/METADATA": _metadata().encode(),
         DIST
-        + "/WHEEL": b"Wheel-Version: 1.0\nGenerator: frc-core-portable-builder\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
-        DIST + "/entry_points.txt": b"[console_scripts]\nfrc-core = frc_core.cli:main\n",
+        + "/WHEEL": b"Wheel-Version: 1.0\nGenerator: FoundryRuleCompiler\nRoot-Is-Purelib: true\nTag: py3-none-any\n",
+        DIST
+        + "/entry_points.txt": b"[console_scripts]\nFoundryRuleCompiler = frc_core.cli:main\nfrc-core = frc_core.cli:main\n",
         DIST + "/NOTICE.txt": (ROOT / "NOTICE.txt").read_bytes(),
     }
 
