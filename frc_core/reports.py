@@ -116,7 +116,7 @@ def native_markers(path, top, rows):
     import klayout.db as k
     import klayout.rdb as r
 
-    db = r.ReportDatabase("FoundryRuleCompiler selected-check findings")
+    db = r.ReportDatabase("FoundryRuleCompiler")
     db.top_cell_name = top
     cell = db.create_cell(top)
     categories = {}
@@ -280,30 +280,24 @@ footer{margin-top:32px;border-top:1px solid #d6e2e6;padding-top:12px}
 def _report(result, rows, drawing):
     count = result.get("candidate_violation_count", 0)
     blocked = result.get("status") == "blocked" or result.get("programs_failed", 0) > 0
-    heading = (
-        "Check blocked" if blocked else f"{count} candidate finding" + ("" if count == 1 else "s")
-    )
+    heading = "Check blocked" if blocked else f"{count} finding" + ("" if count == 1 else "s")
     total = result.get("declared_requirements", len(result.get("coverage", [])))
     complete = result.get("programs_completed", 0)
     top = result.get("input_binding", {}).get("top_cell", "")
     subtitle = f"{_text(top)} · " if top else ""
-    subtitle += f"{complete} of {total} checks completed"
+    subtitle += f"{complete} of {total} " + ("check" if total == 1 else "checks") + " completed"
     if blocked:
-        subtitle += ". Review the rule table before using these results."
+        subtitle += ". See Rule coverage for details."
     elif count == 0:
-        subtitle += ". Check the selected layers and triggering conditions."
+        subtitle += ". Inactive rules and empty layers may yield no findings."
     links = '<a href="result.json">Results</a><a href="checking-plan.json">Plan</a>'
     diagram = ""
     if drawing:
         links += '<a href="layout.svg">Layout</a><a href="findings.lyrdb">KLayout markers</a>'
-        diagram = '<figure><img src="layout.svg" alt="Placed geometry with flagged edges and outlines"><figcaption>Red outlines identify flagged objects. Bold lines mark measured edges where available.</figcaption></figure>'
+        diagram = '<figure><img src="layout.svg" alt="Placed geometry with flagged edges and outlines"><figcaption>Red outlines mark findings. Bold lines trace measured edges.</figcaption></figure>'
     measurements = "".join(_row(row) for row in rows)
     if not measurements:
-        reason = (
-            "No measurements available."
-            if blocked
-            else "No measurement rows returned for the selected checks."
-        )
+        reason = "No measurements available." if blocked else "No measurements to display."
         measurements = f'<tr><td colspan="4">{reason}</td></tr>'
     coverage = "".join(
         _coverage(record, result.get("executions", [])) for record in result.get("coverage", [])
@@ -317,4 +311,4 @@ def _report(result, rows, drawing):
 <thead><tr><th>Rule</th><th>Result</th><th>Measurement</th><th>Instance</th></tr></thead><tbody>{measurements}</tbody></table></div>
 <h2>Rule coverage</h2><div class="data"><table>
 <thead><tr><th>Rule</th><th>Execution</th><th>Source</th></tr></thead><tbody>{coverage}</tbody></table></div></main>
-<footer>Research use only. Results apply to the selected rules and layout.</footer></body></html>"""
+<footer>Results cover the selected rules and layout only. Foundry signoff requires separate validation.</footer></body></html>"""

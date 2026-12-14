@@ -44,6 +44,7 @@ def test_installation_from_wheel(tmp_path):
         assert run.returncode == expected, (run.stdout, run.stderr)
         return json.loads(run.stdout)
 
+    assert cli("capabilities")["name"] == "FoundryRuleCompiler"
     assert cli("capabilities")["version"] == __version__
     cli("init", "--out", "start")
     (tmp_path / "start").rename(tmp_path / "moved")
@@ -227,7 +228,7 @@ def test_successful_report_links_and_units(tmp_path):
     out = tmp_path / "results"
     check(read_json(root / "submission.json"), root, out)
     html = (out / "report.html").read_text(encoding="utf8")
-    assert "1 candidate finding" in html and "119 nm" in html and "200 nm" in html
+    assert "1 finding" in html and "119 nm" in html and "200 nm" in html
     for path in ["layout.svg", "checking-plan.json", "result.json", "findings.lyrdb"]:
         assert path in html and (out / path).stat().st_size > 0
     assert ElementTree.parse(out / "layout.svg").getroot().tag.endswith("svg")
@@ -256,3 +257,20 @@ def test_invalid_input_leaves_destination_available(tmp_path, key, value):
     with pytest.raises(ValueError):
         check(data, root, out)
     assert not out.exists()
+
+
+def test_distribution_identity_and_entry_point(tmp_path):
+    from importlib.metadata import Distribution
+
+    wheel = tmp_path / build_backend.build_wheel(tmp_path)
+    with zipfile.ZipFile(wheel) as archive:
+        archive.extractall(tmp_path)
+    dist = next(Distribution.discover(path=[str(tmp_path)]))
+    assert dist.metadata["Name"] == "FoundryRuleCompiler"
+    assert dist.version == __version__
+    commands = {e.name: e.value for e in dist.entry_points if e.group == "console_scripts"}
+    assert commands["FoundryRuleCompiler"] == commands["frc-core"] == "frc_core.cli:main"
+    assert (ROOT / "README.md").read_text(encoding="utf8").splitlines()[
+        0
+    ] == "# FoundryRuleCompiler"
+    assert (ROOT / "NOTICE.txt").read_text(encoding="utf8").splitlines()[0] == "FoundryRuleCompiler"

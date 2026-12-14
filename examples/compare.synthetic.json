@@ -27,7 +27,7 @@
         "unknown": [],
         "source": {
           "kind": "synthetic",
-          "text": "Synthetic example: spacing >= 120 nm when PRL > 200 nm; no exceptions declared. Not an approved process rule."
+          "text": "FILM spacing >= 120 nm when PRL > 200 nm."
         }
       }
     ]

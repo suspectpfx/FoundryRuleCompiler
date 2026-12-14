@@ -1,8 +1,7 @@
-FoundryRuleCompiler 0.5.0+synthetic.4
+FoundryRuleCompiler
 
-Original modules by @suspectpfx. This distribution adds a synthetic process
-profile, example circuits, validation checks and packaging for public review.
-The repository history covers this distribution.
+Original software by @suspectpfx. All rights reserved.
+Third-party dependencies retain their respective licences.
 
-All rights reserved. Third-party dependencies retain their respective licences.
-No foundry data, process qualification or signoff results are included.
+The examples use synthetic layouts and rule data. No proprietary process
+design kit or foundry rule manual is included.
