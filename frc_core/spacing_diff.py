@@ -47,7 +47,9 @@ def _load(value, base):
         raise ValueError("Expected 1 to 32 explicit spacing rules per side")
     plan = compile_rules(doc)
     if not plan["all_declared_requirements_compiled"]:
-        raise ValueError("Uncompiled spacing rules. Inspect the source with frc-core compile")
+        raise ValueError(
+            "Uncompiled spacing rules. Run FoundryRuleCompiler compile to identify the blocked rules"
+        )
     steps = []
     for rule, program in zip(doc["rules"], plan["programs"], strict=True):
         if rule["quantity"] != "spacing" or len(rule["targets"]) != 1:

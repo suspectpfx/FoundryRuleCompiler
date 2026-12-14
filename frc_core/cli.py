@@ -5,7 +5,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import __version__
+from . import __title__, __version__
 from .io import fresh_directory, loads, read_json, resolve, sha256, write_json
 
 
@@ -14,6 +14,7 @@ def capabilities():
 
     return {
         "schema": "frc.core.capabilities.v1",
+        "name": __title__,
         "version": __version__,
         "geometry_operations": supported_operations(),
         "backends": BACKENDS,
@@ -306,22 +307,22 @@ def dispatch(request, base=None):
 
 def main(argv=None):
     p = argparse.ArgumentParser(
-        prog="frc-core", description="Compile design rules and check GDSII or OASIS layouts."
+        prog=__title__, description="Compile design rules and check GDSII or OASIS layouts."
     )
-    p.add_argument("--version", action="version", version=__version__)
+    p.add_argument("--version", action="version", version=f"{__title__} {__version__}")
     s = p.add_subparsers(dest="command", required=True)
     s.add_parser("capabilities", help="List operations, backend scopes and limits")
-    s.add_parser("verify", help="Run the offline spacing matrix across both layout formats")
-    s.add_parser("agent", help="one JSON request on stdin, one JSON response on stdout")
+    s.add_parser("verify", help="Verify spacing thresholds and indexed edge searches")
+    s.add_parser("agent", help="Read a JSON request from stdin and write the result to stdout")
     for name, description in (
-        ("init", "Create a working example with layouts, inputs and scripts"),
+        ("init", "Create a sample project with layouts and rule files"),
         ("demo", "Compare individual voids in GDSII and OASIS"),
         ("selftest", "Check geometry boundaries and rejection paths"),
     ):
         a = s.add_parser(name, help=description)
-        a.add_argument("--out", required=True)
+        a.add_argument("--out", required=True, metavar="DIR", help="New output directory")
     a = s.add_parser("doctor", help="Inspect KLayout plugin metadata")
-    a.add_argument("--out", required=True)
+    a.add_argument("--out", required=True, metavar="DIR", help="New output directory")
     a.add_argument("--quarantine-metadata", action="store_true")
     for name, flag, description in (
         ("check", "submission", "Measure a layout and write reports"),
@@ -337,11 +338,17 @@ def main(argv=None):
     ):
         a = s.add_parser(name, help=description, description=description)
         a.add_argument("--" + flag, required=True, metavar="FILE", help="Input JSON")
-        a.add_argument("--out", required=name in ("check", "reconcile", "compare-spacing"))
+        directory = name in ("check", "reconcile", "compare-spacing")
+        a.add_argument(
+            "--out",
+            required=directory,
+            metavar="DIR" if directory else "FILE",
+            help="New output directory" if directory else "Write JSON to a new file",
+        )
     a = s.add_parser("prepare-pdf", help="Extract selected physical pages locally")
     a.add_argument("--pdf", required=True)
     a.add_argument("--pages", required=True)
-    a.add_argument("--out", required=True)
+    a.add_argument("--out", required=True, metavar="DIR", help="New output directory")
     args = p.parse_args(argv)
     try:
         if args.command == "agent":
