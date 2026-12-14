@@ -1,27 +1,41 @@
-# When do two spacing rules disagree?
+# FoundryRuleCompiler
 
-A change from `PRL >= 200 nm` to `PRL > 200 nm` affects a single row of the gap–PRL grid. Other requirements can hide part or all of that difference. This experiment measures the change in the **aggregate verdict** for one pair of disjoint rectangles.
+[Overview](../README.md) · [Technical reference](implementation.md) · [Reference data](results.csv)
 
-## Reproduce
+## Sensitivity of spacing checks to rule changes
 
-From the [installed checkout](../README.md), run the following commands in fresh directories.
+Changing a parallel run length (PRL) threshold from `≥ 200 nm` to `> 200 nm` affects only pairs at exactly 200 nm PRL. The number of missed violations depends on the other rules in force.
+
+With a 120 nm spacing requirement alone, the change misses 119 positive integer gaps. A second rule requiring 60 nm at every PRL still flags gaps of 1–59 nm. The same edit now misses **60 pairs**, all at gaps of 60–119 nm. The study measures this interaction for twelve edits to a three-rule reference.
+
+## Reproduction
+
+Run from the project root after installation. The comparison succeeds silently when the generated CSV matches the reference.
 
 ```bash
 python -m examples.study --out study
 cmp docs/results.csv study/results.csv
 ```
 
-Each variant has an input JSON file, a comparison record and paired GDSII and OASIS layouts. The [reference CSV](results.csv) contains all 12 variants. Replaying an individual difference returns exit code 1.
+Each variant produces a request, a comparison record and paired GDSII and OASIS layouts. The following command isolates the strict PRL comparison. Exit code 1 indicates a difference between the rule sets.
 
 ```bash
-frc-core compare-spacing --request study/strict_mid.json --out replay
+FoundryRuleCompiler compare-spacing --request study/strict_mid.json --out replay
 ```
 
 Open `replay/band-01-X.gds` in KLayout. The 119 nm gap at 200 nm PRL violates the reference rule alone. In `replay/comparison.json`, `rule_indices` gives zero-based indices into the two input lists. A mismatch between predicted and measured verdicts stops the run with code 2.
 
 ## Method
 
-The domain contains 125,000 integer pairs. Gap ranges from 1 to 250 nm and PRL from 1 to 500 nm. All ranges are inclusive. The reference requires 60 nm everywhere, 120 nm at PRL ≥ 200 nm and 150 nm at PRL > 350 nm.
+The test domain consists of two disjoint rectangles on one layer. Integer gaps of 1–250 nm and PRLs of 1–500 nm define 125,000 dimension pairs. A pair fails if any active rule flags it.
+
+| Reference rule | Activation | Minimum gap |
+| --- | --- | ---: |
+| Base | All pairs | 60 nm |
+| Intermediate | PRL ≥ 200 nm | 120 nm |
+| Long run | PRL > 350 nm | 150 nm |
+
+### Exact comparison
 
 1. Convert lengths to integral nanometres by rational arithmetic. Check the compiler's endpoints against the original comparisons.
 2. Split the PRL axis at every activation point in either rule set. For integer PRL, a strict lower bound starts one nanometre above the endpoint.
@@ -33,25 +47,29 @@ With N rules there are at most N + 1 bands. The [implementation](../frc_core/spa
 
 ## Results
 
-| Change | Missed pairs | Extra pairs | Fixed examples detect it |
+Direct enumeration matched the partition counts for all 12 edits across 1,500,000 dimension pairs. Forty selected points produced 160 layout replays across two axes and two formats. Both rule sets agreed with KLayout on each replay.
+
+The four [fixed examples](implementation.md) detected six of the eight edits that changed the verdict. They missed changes to the base and long-run rules because all four examples lie near the intermediate threshold.
+
+| Edit | Missed pairs | Extra pairs | Fixed cases detected change |
 | --- | ---: | ---: | :---: |
-| Make the middle trigger strict | 60 | 0 | Yes |
-| Start the middle trigger 1 nm early | 0 | 60 | Yes |
-| Raise the middle minimum by 1 nm | 0 | 151 | Yes |
-| Lower the middle minimum by 1 nm | 151 | 0 | Yes |
-| Drop the long-run rule | 4,500 | 0 | No |
-| Apply the middle minimum everywhere | 0 | 11,940 | Yes |
-| Raise the base minimum by 1 nm | 0 | 199 | No |
-| Delay the middle trigger and raise its minimum | 60 | 150 | Yes |
+| Change ≥ 200 to > 200 nm | 60 | 0 | Yes |
+| Lower the PRL threshold to 199 nm | 0 | 60 | Yes |
+| Raise the intermediate minimum to 121 nm | 0 | 151 | Yes |
+| Lower the intermediate minimum to 119 nm | 151 | 0 | Yes |
+| Remove the long-run rule | 4,500 | 0 | No |
+| Apply the 120 nm minimum at all PRLs | 0 | 11,940 | Yes |
+| Raise the base minimum to 61 nm | 0 | 199 | No |
+| Require 121 nm at PRL > 200 nm | 60 | 150 | Yes |
 
-All four controls preserved the grid verdict. They replace ≥ 200 with > 199, add a weaker overlapping rule, reorder the rules or add a trigger beyond 500 nm. The last control can differ outside the grid.
+Four controls preserved every verdict on the grid. They used an equivalent endpoint (> 199 nm), added a weaker overlapping rule, reordered the rules or added a condition beyond 500 nm. The last control can produce different results outside the grid.
 
-Direct enumeration agreed in all 1,500,000 variant–point comparisons. The 40 selected points produced 160 layout replays. Each replay checked both rule sets. The fixed baseline uses the four [quick-start cases](implementation.md) unchanged. They detect six of eight changed variants. They cover only the middle threshold.
+### Sampling baseline
 
-The base rule explains why the strict edit misses 60 pairs. It still flags gaps 1–59 nm. Only gaps 60–119 nm at PRL 200 nm change. Four independent uniform draws with replacement detect this edit with probability `1 − (1 − 60/125000)^4`, about 0.19%. The CSV uses each variant's probe count for this analytical baseline.
+For D differing pairs among N grid points, the probability that k independent uniform draws with replacement detect a difference is `1 − (1 − D/N)^k`. With 60 differing pairs, four draws give a detection probability of **0.19%**. The CSV reports this probability for each variant using its own probe count. Repeating a point in another orientation or format adds no independent sample.
 
 ## Scope and related work
 
-The study uses hand-designed edits. The grid weights every dimension pair equally. Counts do not estimate failure rates on manufactured designs. Equal aggregate verdicts can conceal differences in rule identity or multiplicity. The argument excludes touching edges, notches, shielding, exceptions and multiple layers. Only the selected probes execute on layouts. The native check shares KLayout with the geometry engine.
+The grid assigns equal weight to each dimension pair. Counts apply to these controlled edits and cannot predict manufacturing failure rates. Two rule sets can flag the same pair for different reasons. The comparison excludes touching edges, notches, shielding, exceptions and multiple layers. Only the selected probes run on physical layouts. The native check and geometry engine both use KLayout.
 
 [DRC-Coder](https://arxiv.org/abs/2412.05311) studies checker generation from design rules. [Rule2DRC](https://arxiv.org/abs/2605.15669) evaluates script synthesis by execution and generates tests to distinguish candidate scripts. This study compares explicit spacing fields on a finite domain. It uses no external benchmark layouts, model calls or foundry measurements.
